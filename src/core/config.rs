@@ -1,0 +1,99 @@
+//! XDG paths and persisted preferences.
+//!
+//! Only preferences are persisted. Tokens are never written to disk, and the
+//! settings file is created `0600` anyway.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+const APP_DIR: &str = "discord-quest-gtk";
+
+pub fn home_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"))
+}
+
+pub fn config_home() -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_dir().join(".config"))
+}
+
+pub fn app_config_dir() -> PathBuf {
+    config_home().join(APP_DIR)
+}
+
+pub fn settings_path() -> PathBuf {
+    app_config_dir().join("settings.json")
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Call `GET /users/@me` for every discovered account right after a scan.
+    pub verify_on_start: bool,
+    /// Show profile and LevelDB paths in the account rows.
+    pub show_paths: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            verify_on_start: true,
+            show_paths: false,
+        }
+    }
+}
+
+impl Settings {
+    pub fn load() -> Self {
+        let path = settings_path();
+        let Ok(bytes) = fs::read(&path) else {
+            return Self::default();
+        };
+        serde_json::from_slice(&bytes).unwrap_or_else(|_| Self::default())
+    }
+
+    pub fn save(&self) -> io::Result<()> {
+        let dir = app_config_dir();
+        fs::create_dir_all(&dir)?;
+        let target = settings_path();
+        let temporary = dir.join("settings.json.tmp");
+        let payload = serde_json::to_vec_pretty(self)
+            .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
+
+        fs::write(&temporary, payload)?;
+        set_private_permissions(&temporary)?;
+        fs::rename(&temporary, &target)?;
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
+fn set_private_permissions(path: &Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+}
+
+#[cfg(not(unix))]
+fn set_private_permissions(_path: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_roundtrip_keeps_tokens_out() {
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!json.contains("token"));
+        assert!(json.contains("verify_on_start"));
+    }
+}

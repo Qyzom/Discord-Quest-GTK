@@ -23,7 +23,7 @@ use adw::prelude::*;
 
 use crate::core::api::{ApiError, Identity};
 use crate::core::config::Settings;
-use crate::core::engine::{self, EngineEvent, Pacing, RunConfig};
+use crate::core::engine::{self, EngineEvent, Pacing, QuestState, RunConfig};
 use crate::core::log::LogEntry;
 use crate::core::token::{self, Account, ClientScan, SecretToken, Verification};
 
@@ -726,9 +726,7 @@ impl State {
                     }
                 }
                 quests::render(self);
-                // The dev screenshot hook waits for the engines to settle, so
-                // it captures claim attempts and final states, not the start.
-                if self.runs.borrow().is_empty() {
+                if self.quests_settled() {
                     self.maybe_snapshot();
                 }
             }
@@ -760,6 +758,22 @@ impl State {
                 self.maybe_snapshot();
             }
         }
+    }
+
+    /// True when nothing on the quests page is still waiting to be driven.
+    ///
+    /// The dev screenshot hook uses this to capture final states: a claim-only
+    /// pass has every row Completed before it starts, while an active run has a
+    /// Running row and keeps the hook waiting until the pass finishes.
+    fn quests_settled(&self) -> bool {
+        if self.runs.borrow().is_empty() {
+            return true;
+        }
+        self.quests
+            .borrow()
+            .iter()
+            .flat_map(|group| group.quests.iter())
+            .all(|quest| !matches!(quest.state, QuestState::Running | QuestState::Available))
     }
 
     fn maybe_snapshot(self: &Rc<Self>) {

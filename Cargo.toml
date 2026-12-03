@@ -10,6 +10,7 @@ readme = "README.md"
 
 [dependencies]
 adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }
+base64 = "0.22"
 glib = "0.20"
 gtk = { package = "gtk4", version = "0.9", features = ["v4_10"] }
 regex = "1"

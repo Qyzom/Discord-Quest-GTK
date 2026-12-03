@@ -4,10 +4,10 @@
 
 # Discord-Quest-GTK
 
-**Native Linux Discord Quest helper & process spoofer.**  
-*Pure Rust • GTK4 + Libadwaita • Native `/proc` Spoofing • Wayland & X11 • x86_64 & ARM64*
+**Native Linux Discord Quest manager and auto-completer.**  
+*Pure Rust • GTK4 + Libadwaita • REST quest engine • Wayland & X11 • x86_64 & ARM64*
 
-[![Version](https://img.shields.io/badge/Version-v0.1.0--dev-0ea5e9.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases)
+[![Version](https://img.shields.io/badge/Version-v0.1.0-0ea5e9.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-GTK4_%2B_Libadwaita-blueviolet.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
@@ -25,11 +25,12 @@
 
 ### Project status
 
-`v0.1.0-dev` is the **account discovery** milestone: the app finds every logged-in
-Discord session on the machine, from the official client and from forks, and
-verifies which tokens are still alive. The quest engine (enrolment, progress
-heartbeats, process spoofing, CDP) is the next milestone and is **not implemented
-yet** — nothing in this build touches quests.
+`v0.1.0` is the first working build. It does two things end to end:
+
+1. **Account discovery** — finds every logged-in Discord session on the machine,
+   from the official client and from forks, and verifies which tokens are alive.
+2. **Autonomous quests** — parses the full quest feed, enrols, drives progress and
+   claims the reward without the game installed.
 
 What works today:
 
@@ -41,8 +42,30 @@ What works today:
   account id from the token itself (no network needed), and merges the same
   account seen in several clients into one card with several sources.
 - Verifies tokens with a single `GET /users/@me` and shows the account name.
+- Fetches `GET /quests/@me` and understands every task type Discord sends:
+  `PLAY_ON_DESKTOP`, `WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`, `PLAY_ACTIVITY`,
+  `ACHIEVEMENT_IN_ACTIVITY`, `PLAY_ON_XBOX`, `PLAY_ON_PLAYSTATION` and
+  `STREAM_ON_DESKTOP`.
+- Completes **video** quests with `/video-progress` ticks on the native player
+  cadence.
+- Completes **desktop and activity** quests with `/heartbeat` using a DM call
+  stream key and the same `application_id` field the official client sends.
+- Auto-enrols, auto-claims, runs in the background, one quest at a time per
+  account, and reports live progress in the GTK window.
+- If Discord challenges a reward claim with hCaptcha, the app says so instead of
+  failing silently: the quest is marked complete and the reward is collected
+  with one click in the Discord client. The app does not try to solve captchas.
+- Console (`Xbox`, `PlayStation`) tasks and `STREAM_ON_DESKTOP` (a real Go Live
+  with a viewer) are detected and skipped with an explanation: they cannot be
+  driven from a Linux desktop.
 - Keeps every token in memory only: `Zeroizing` buffers, redacted `Debug`, no
   token in the settings file, the log or any UI string.
+
+Not implemented: `/proc` process spoofing, CDP injection and the OAuth /
+Discord Says bypass. The public application metadata for every current quest has
+**no `linux` executable entry**, so a fake `/proc` process cannot match Discord's
+detectable-games database. The heartbeat path is the one that actually moves the
+progress bar, and that is what this build uses.
 
 ---
 
@@ -50,19 +73,23 @@ What works today:
 
 - **Native GTK4 + Libadwaita UI:** Fast, responsive GNOME-native interface with dark/light theme support, zero WebView/Electron overhead, and minimal memory footprint.
 - **Automatic Token Discovery:** Locates Discord session tokens across native installs, Flatpak sandboxes, Snap confinement and client forks (Vesktop, Equibop, Equicord, ArmCord, Legcord, WebCord and any future `*cord`), reading Chromium LevelDB directly. Values that are encrypted (`v10`/`v11`, Secret Service) are reported instead of guessed.
-- **Linux-Native Process Spoofing:** Simulates detectable game processes directly through `/proc`-compatible dummy ELF spawning (`argv[0]`, `prctl(PR_SET_NAME)`, and isolated executable paths) without Wine or Windows `.exe` stubs.
-- **CDP Fallback Mode:** Optional Chrome DevTools Protocol (`--remote-debugging-port`) integration for video/stream quests and environments where local process detection is restricted.
-- **Quest Dashboard & Timers:** Real-time quest list, progress tracking, countdown timers, and automatic cleanup of temporary spoofed processes on completion or exit.
+- **Every Quest Type Parsed:** The dashboard shows the actual task, target, reward and expiry for desktop, video, activity and console quests. Unsupported ones say why instead of pretending to work.
+- **Autonomous Completion Engine:** Enrols, sends progress, waits out the target time with a natural cadence, and claims the reward. Runs in the background while the window is open, and headless from the CLI.
+- **Safety Rails:** One quest at a time per account, no retry storms, `429` is honoured, and every request uses the official Linux client's user agent and `X-Super-Properties`.
 
 ---
 
 ### How It Works
 
-1. **Discovery:** Reads your active Discord token locally (strictly in-memory; never written to logs or sent to third-party servers) and fetches available quests from the Discord API.
-2. **Enrollment:** Lets you enroll in supported quests directly from the UI.
-3. **Completion:**
-   - **Play Quests:** Spawns an isolated dummy process matching the target game's detectable binary name/path so the local Discord client registers Rich Presence and streams heartbeat progress.
-   - **Watch / Stream Quests:** Dispatches quest progress heartbeats via the Discord API or CDP session.
+1. **Discovery:** Reads Discord tokens locally (strictly in-memory; never written to logs or sent to third-party servers).
+2. **Verification:** One `GET /users/@me` per account, so a dead token is marked dead instead of producing silent failures later.
+3. **Feed:** `GET /quests/@me` is parsed into a typed model, including `task_config_v2`, `user_status.progress` and the sealed traffic metadata.
+4. **Enrolment:** `POST /quests/{id}/enroll` with the same body the client sends.
+5. **Completion:**
+   - **Video quests:** `POST /quests/{id}/video-progress` every 7–9.5 seconds, advancing the timestamp by real elapsed time.
+   - **Desktop / activity quests:** `POST /quests/{id}/heartbeat` every 30 seconds with a `call:<dm>:<user_id>` stream key and the quest's `application_id`, then a terminal beat when Discord marks the quest complete.
+   - **Console / Go Live quests:** skipped with a visible reason.
+6. **Reward:** `POST /quests/{id}/claim-reward` immediately after completion, unless disabled in the UI.
 
 ---
 
@@ -88,14 +115,17 @@ Prebuilt packages for **`x86_64`** and **`aarch64`** will be available on the [R
 
 ---
 
-### Headless scan
+### Headless mode
 
-The discovery engine runs without a display server, which is useful for
-scripting and for checking what the GUI will see:
+Discovery and the quest engine run without a display server, which is useful for
+scripting, servers and for checking what the GUI will see:
 
 ```bash
-cargo run -- --scan           # find accounts, print ids and sources, no tokens
-cargo run -- --scan --verify  # also call GET /users/@me for each account
+cargo run -- --scan                  # find accounts, print ids and sources, no tokens
+cargo run -- --scan --verify         # also call GET /users/@me for each account
+cargo run -- --quests                # verify, fetch and print the quest feed
+cargo run -- --run-quests            # complete every supported quest
+cargo run -- --run-quests --only ID  # complete one quest by id
 ```
 
 ### Building from Source

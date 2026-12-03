@@ -251,3 +251,19 @@ fn debug_output_of_a_token_is_redacted() {
     assert_eq!(format!("{secret:?}"), "SecretToken(<redacted>)");
     assert!(!format!("{secret:?}").contains(secret.expose()));
 }
+
+#[test]
+fn api_error_messages_are_redacted_too() {
+    use discord_quest_gtk::core::api::ApiError;
+
+    let token = token_for(UID_A);
+    let error = ApiError::Http {
+        status: 400,
+        message: format!("bad token {token}"),
+    };
+    assert!(!error.message().contains(&token));
+    assert!(error.message().contains("[token redacted]"));
+
+    let network = ApiError::Network(format!("POST https://discord.com/{token}"));
+    assert!(!network.message().contains(&token));
+}

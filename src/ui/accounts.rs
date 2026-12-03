@@ -84,7 +84,9 @@ fn build_account_row(state: &Rc<State>, account: &Account, show_paths: bool) -> 
     badge.set_valign(gtk::Align::Center);
     row.add_suffix(&badge);
 
-    let check = gtk::Button::from_icon_name("object-select-symbolic");
+    // A refresh glyph: a checkmark next to «недействителен» would read as a
+    // confirmation of the failure.
+    let check = gtk::Button::from_icon_name("view-refresh-symbolic");
     check.add_css_class("flat");
     check.set_valign(gtk::Align::Center);
     check.set_tooltip_text(Some("Проверить этот токен через Discord"));

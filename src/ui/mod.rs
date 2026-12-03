@@ -703,7 +703,11 @@ impl State {
                     }
                 }
                 quests::render(self);
-                self.maybe_snapshot();
+                // The dev screenshot hook waits for the engines to settle, so
+                // it captures claim attempts and final states, not the start.
+                if self.runs.borrow().is_empty() {
+                    self.maybe_snapshot();
+                }
             }
             Event::Engine(EngineEvent::Progress { account_key, quest }) => {
                 {

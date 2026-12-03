@@ -363,19 +363,19 @@ impl DiscordApi {
             .map(|body| redact(&body.message))
             .unwrap_or_default();
 
+        // Checked before 401/403: a challenge is not a dead token.
+        let wants_captcha = body
+            .as_ref()
+            .is_some_and(|body| body.captcha_key.is_some() || body.captcha_sitekey.is_some());
+
         match status {
+            _ if wants_captcha => Err(ApiError::Captcha),
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(ApiError::Unauthorized),
             StatusCode::TOO_MANY_REQUESTS => Err(ApiError::RateLimited {
                 retry_after: retry_after
                     .or_else(|| body.as_ref().and_then(|body| body.retry_after))
                     .unwrap_or(5.0),
             }),
-            _ if body.as_ref().is_some_and(|body| {
-                body.captcha_key.is_some() || body.captcha_sitekey.is_some()
-            }) =>
-            {
-                Err(ApiError::Captcha)
-            }
             _ => Err(ApiError::Http {
                 status: status.as_u16(),
                 message,

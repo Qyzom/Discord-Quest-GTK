@@ -208,17 +208,20 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
     });
 
     emit_snapshot(&emit, &account_key, &jobs);
-    emit(EngineEvent::Log(LogEntry::info(format!(
-        "{who}: квестов в ленте — {}, доступных к выполнению — {}",
-        jobs.len(),
-        jobs.iter()
-            .filter(|job| job
-                .choice
+    let supported = jobs
+        .iter()
+        .filter(|job| {
+            job.choice
                 .as_ref()
                 .is_some_and(|choice| choice.strategy.is_supported())
                 && !job.view.completed
-                && !job.view.claimed)
-            .count()
+                && !job.view.claimed
+        })
+        .count();
+    emit(EngineEvent::Log(LogEntry::info(format!(
+        "{who}: квестов в ленте — {}, к разбору — {}, доступных к выполнению — {supported}",
+        feed.quests.len(),
+        jobs.len()
     ))));
 
     let mut stream_key: Option<Result<String, ApiError>> = None;
@@ -375,21 +378,21 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
 }
 
 fn job_should_run(job: &Job) -> bool {
-    if job.quest.is_expired() {
-        return false;
-    }
-    let Some(choice) = &job.choice else {
-        return false;
-    };
-    if !choice.strategy.is_supported() {
-        return false;
-    }
     let status = job.quest.status();
     if status.is_some_and(|status| status.is_claimed()) {
         return false;
     }
-    // Completed but unclaimed still needs a pass so the reward gets claimed.
-    true
+    // Completed but unclaimed still needs a pass so the reward gets claimed,
+    // even when the deadline has already passed.
+    if status.is_some_and(|status| status.is_completed()) {
+        return true;
+    }
+    if job.quest.is_expired() {
+        return false;
+    }
+    job.choice
+        .as_ref()
+        .is_some_and(|choice| choice.strategy.is_supported())
 }
 
 fn claim(api: &DiscordApi, job: &mut Job, who: &str, emit: &Arc<impl Fn(EngineEvent) + Send>) {

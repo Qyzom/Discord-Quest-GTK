@@ -47,7 +47,9 @@ What works today:
   `ACHIEVEMENT_IN_ACTIVITY`, `PLAY_ON_XBOX`, `PLAY_ON_PLAYSTATION` and
   `STREAM_ON_DESKTOP`.
 - Completes **video** quests with `/video-progress` ticks on the native player
-  cadence.
+  cadence. Discord has not handed out a `WATCH_VIDEO` quest to the test account
+  yet, so this path follows the client's request contract but has not been
+  exercised against a live video quest; desktop quests are fully proven.
 - Completes **desktop and activity** quests with `/heartbeat` using a DM call
   stream key and the same `application_id` field the official client sends.
 - Auto-enrols, auto-claims, runs in the background, one quest at a time per

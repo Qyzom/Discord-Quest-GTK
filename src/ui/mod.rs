@@ -23,7 +23,7 @@ use adw::prelude::*;
 
 use crate::core::api::{ApiError, Identity};
 use crate::core::config::Settings;
-use crate::core::engine::{self, EngineEvent, RunConfig};
+use crate::core::engine::{self, EngineEvent, Pacing, RunConfig};
 use crate::core::log::LogEntry;
 use crate::core::token::{self, Account, ClientScan, SecretToken, Verification};
 
@@ -280,6 +280,24 @@ fn build(app: &adw::Application) {
         });
     }
     controls.add(&claim_row);
+
+    let pacing_row = adw::SwitchRow::builder()
+        .title("Реалистичный темп")
+        .subtitle(
+            "Случайные паузы между квестами и плавающий интервал ударов, \
+             а не ровные 30 с",
+        )
+        .active(state.settings.borrow().realistic_pacing)
+        .build();
+    {
+        let settings = state.settings();
+        pacing_row.connect_notify_local(Some("active"), move |row, _| {
+            let mut settings = settings.borrow_mut();
+            settings.realistic_pacing = row.is_active();
+            let _ = settings.save();
+        });
+    }
+    controls.add(&pacing_row);
 
     let support_row = adw::ActionRow::builder()
         .title("Что выполняется")
@@ -561,6 +579,11 @@ impl State {
                 display_name: name,
                 claim_rewards: self.settings.borrow().claim_rewards,
                 only_quest: only_quest.clone(),
+                pacing: if self.settings.borrow().realistic_pacing {
+                    Pacing::REALISTIC
+                } else {
+                    Pacing::FAST
+                },
                 stop,
             })));
             started += 1;

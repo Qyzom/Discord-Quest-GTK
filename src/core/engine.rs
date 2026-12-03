@@ -20,6 +20,15 @@ use crate::core::token::SecretToken;
 
 /// Discord's own heartbeat cadence for desktop/activity quests.
 const HEARTBEAT: Duration = Duration::from_secs(30);
+/// Randomized heartbeat window for realistic pacing. Discord credits the wall
+/// clock between beats, so a ±20% spread changes nothing on their side.
+const HEARTBEAT_MIN_S: u64 = 26;
+const HEARTBEAT_MAX_S: u64 = 38;
+/// Delay before the first quest of a pass and between two quests.
+const START_GAP_S: (u64, u64) = (20, 120);
+const BETWEEN_QUESTS_S: (u64, u64) = (45, 240);
+/// Delay between "Discord says completed" and the claim request.
+const CLAIM_GAP_S: (u64, u64) = (20, 120);
 /// Video progress ticks are 7–9.5 seconds, like the native player.
 const VIDEO_TICK_MIN_MS: u64 = 7_000;
 const VIDEO_TICK_MAX_MS: u64 = 9_500;
@@ -27,6 +36,56 @@ const VIDEO_TICK_MAX_MS: u64 = 9_500;
 const GRACE: Duration = Duration::from_secs(300);
 /// Consecutive network failures before a job is abandoned.
 const MAX_FAILURES: u32 = 5;
+
+/// Human-like pacing for everything the engine schedules.
+///
+/// This is not an anti-detection guarantee — nothing on this side of the wire
+/// is. It removes the loudest machine pattern instead: a quest that starts the
+/// same second the app opens, beats exactly every 30.000 s until the target and
+/// then goes dead. With `realistic` on, the first quest waits, the gap between
+/// quests is a minute or more, beats drift and the reward is claimed after a
+/// pause, like a person noticing the quest finished.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pacing {
+    pub realistic: bool,
+}
+
+impl Pacing {
+    pub const FAST: Self = Self { realistic: false };
+    pub const REALISTIC: Self = Self { realistic: true };
+
+    fn first_gap(self) -> Duration {
+        if self.realistic {
+            rand_secs(START_GAP_S.0, START_GAP_S.1)
+        } else {
+            Duration::ZERO
+        }
+    }
+
+    fn between_quests(self) -> Duration {
+        if self.realistic {
+            rand_secs(BETWEEN_QUESTS_S.0, BETWEEN_QUESTS_S.1)
+        } else {
+            Duration::from_secs(2)
+        }
+    }
+
+    fn heartbeat(self) -> Duration {
+        if self.realistic {
+            rand_secs(HEARTBEAT_MIN_S, HEARTBEAT_MAX_S)
+        } else {
+            HEARTBEAT
+        }
+    }
+
+    fn before_claim(self) -> Duration {
+        if self.realistic {
+            rand_secs(CLAIM_GAP_S.0, CLAIM_GAP_S.1)
+        } else {
+            Duration::ZERO
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuestState {
@@ -125,6 +184,8 @@ pub struct RunConfig {
     pub claim_rewards: bool,
     /// `Some(id)` runs a single quest, `None` runs the whole feed.
     pub only_quest: Option<String>,
+    /// Realistic gaps and drifting heartbeats, or the fixed fast cadence.
+    pub pacing: Pacing,
     pub stop: Arc<AtomicBool>,
 }
 
@@ -226,14 +287,42 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
 
     let mut stream_key: Option<Result<String, ApiError>> = None;
     let user_id = config.user_id.clone();
+    let pacing = config.pacing;
+    let mut started_any = false;
 
-    for index in 0..jobs.len() {
+    // The feed always arrives in the same order. A person works through quests
+    // in whatever order they feel like, so realistic pacing shuffles the pass.
+    let mut order: Vec<usize> = (0..jobs.len()).collect();
+    if pacing.realistic {
+        shuffle(&mut order);
+    }
+
+    for index in order {
         if stop.load(Ordering::Relaxed) {
             break;
         }
         if !job_should_run(&jobs[index]) {
             continue;
         }
+
+        // A person does not start the next quest on the second the previous one
+        // ended, and does not start the first one the moment the app opens.
+        let gap = if started_any {
+            pacing.between_quests()
+        } else {
+            pacing.first_gap()
+        };
+        if !gap.is_zero() {
+            emit(EngineEvent::Log(LogEntry::info(format!(
+                "{who}: пауза {} с перед «{}»",
+                gap.as_secs(),
+                jobs[index].view.name
+            ))));
+            if !sleep_interruptible(gap, &stop) {
+                break;
+            }
+        }
+        started_any = true;
 
         let (quest_id, task_name, target, application_id, strategy) = {
             let job = &jobs[index];
@@ -280,6 +369,9 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         // Already complete: there is nothing to drive, only a reward to claim.
         if jobs[index].view.completed {
             if config.claim_rewards && !jobs[index].view.claimed {
+                if !sleep_interruptible(pacing.before_claim(), &stop) {
+                    break;
+                }
                 claim(&api, &mut jobs[index], &who, &emit);
                 emit_snapshot(&emit, &account_key, &jobs);
             }
@@ -319,6 +411,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                         &application_id,
                         key,
                         target,
+                        pacing,
                         &stop,
                         &emit,
                         &account_key,
@@ -364,6 +457,9 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         }
 
         if jobs[index].view.completed && !jobs[index].view.claimed && config.claim_rewards {
+            if !sleep_interruptible(pacing.before_claim(), &stop) {
+                break;
+            }
             claim(&api, &mut jobs[index], &who, &emit);
         }
 
@@ -532,6 +628,7 @@ fn run_heartbeat(
     application_id: &str,
     stream_key: &str,
     target: f64,
+    pacing: Pacing,
     stop: &Arc<AtomicBool>,
     emit: &Arc<impl Fn(EngineEvent) + Send>,
     account_key: &str,
@@ -591,7 +688,7 @@ fn run_heartbeat(
             }
         }
 
-        if !sleep_interruptible(HEARTBEAT, stop) {
+        if !sleep_interruptible(pacing.heartbeat(), stop) {
             let _ = api.heartbeat(quest_id, application_id, stream_key, true);
             break;
         }
@@ -618,6 +715,19 @@ fn sleep_interruptible(duration: Duration, stop: &Arc<AtomicBool>) -> bool {
         thread::sleep(Duration::from_millis(250));
     }
     !stop.load(Ordering::Relaxed)
+}
+
+/// Fisher–Yates over the same clock-seeded generator [`jitter_ms`] uses.
+fn shuffle(items: &mut [usize]) {
+    for index in (1..items.len()).rev() {
+        let pick = jitter_ms(0, index as u64) as usize;
+        items.swap(index, pick);
+    }
+}
+
+/// Inclusive random duration in whole seconds.
+fn rand_secs(min: u64, max: u64) -> Duration {
+    Duration::from_millis(jitter_ms(min * 1_000, max * 1_000))
 }
 
 fn jitter_ms(min: u64, max: u64) -> u64 {
@@ -718,5 +828,51 @@ fn view_for(quest: &Quest, choice: Option<&TaskChoice>) -> QuestView {
         claimed,
         state,
         detail,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn fast_pacing_keeps_the_fixed_cadence() {
+        assert_eq!(Pacing::FAST.heartbeat(), HEARTBEAT);
+        assert!(Pacing::FAST.first_gap().is_zero());
+        assert!(Pacing::FAST.before_claim().is_zero());
+        assert_eq!(Pacing::FAST.between_quests(), Duration::from_secs(2));
+    }
+
+    #[test]
+    fn realistic_pacing_stays_inside_the_documented_windows() {
+        for _ in 0..200 {
+            let beat = Pacing::REALISTIC.heartbeat().as_secs();
+            assert!((HEARTBEAT_MIN_S..=HEARTBEAT_MAX_S).contains(&beat));
+            let first = Pacing::REALISTIC.first_gap().as_secs();
+            assert!((START_GAP_S.0..=START_GAP_S.1).contains(&first));
+            let between = Pacing::REALISTIC.between_quests().as_secs();
+            assert!((BETWEEN_QUESTS_S.0..=BETWEEN_QUESTS_S.1).contains(&between));
+            let claim = Pacing::REALISTIC.before_claim().as_secs();
+            assert!((CLAIM_GAP_S.0..=CLAIM_GAP_S.1).contains(&claim));
+        }
+    }
+
+    #[test]
+    fn shuffle_keeps_every_quest_exactly_once() {
+        let mut order: Vec<usize> = (0..64).collect();
+        shuffle(&mut order);
+        let mut sorted = order.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, (0..64).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn realistic_beats_are_not_one_fixed_interval() {
+        let mut seen = HashSet::new();
+        for _ in 0..50 {
+            seen.insert(Pacing::REALISTIC.heartbeat().as_millis());
+        }
+        assert!(seen.len() > 1, "pacing must not collapse to a constant");
     }
 }

@@ -69,6 +69,12 @@ progress bar, and that is what this build uses.
 
 ---
 
+### Screenshots
+
+![Quests page with live progress](assets/screenshots/quests.png)
+
+---
+
 ### Key Features
 
 - **Native GTK4 + Libadwaita UI:** Fast, responsive GNOME-native interface with dark/light theme support, zero WebView/Electron overhead, and minimal memory footprint.
@@ -93,25 +99,41 @@ progress bar, and that is what this build uses.
 
 ---
 
+### Building from Source
+
+```bash
+# Arch / CachyOS
+sudo pacman -S gtk4 libadwaita pkgconf base-devel rust
+
+# Ubuntu / Debian
+sudo apt install libgtk-4-dev libadwaita-1-dev pkg-config build-essential
+
+# Build & Test
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build --release
+```
+
+---
+
 ### Installation
 
-Prebuilt packages for **`x86_64`** and **`aarch64`** will be available on the [Releases](https://github.com/Qyzom/Discord-Quest-GTK/releases) page:
+v0.1.0 ships as source. GTK4 and Libadwaita are needed on the system, the rest is
+in `Cargo.lock`:
 
-- **AppImage (Portable):**
-  ```bash
-  chmod +x Discord-Quest-GTK-x86_64.AppImage
-  ./Discord-Quest-GTK-x86_64.AppImage
-  ```
-- **Debian / Ubuntu:**
-  ```bash
-  sudo apt install ./discord-quest-gtk_amd64.deb
-  ```
-- **Fedora / RHEL:**
-  ```bash
-  sudo dnf install ./discord-quest-gtk.x86_64.rpm
-  ```
-- **Arch Linux / CachyOS:**
-  Use `packaging/arch/PKGBUILD` (`makepkg -si`).
+```bash
+git clone https://github.com/Qyzom/Discord-Quest-GTK.git
+cd Discord-Quest-GTK
+cargo build --release
+
+./target/release/discord-quest-gtk           # GUI
+./target/release/discord-quest-gtk --scan    # headless: find accounts, no tokens printed
+./target/release/discord-quest-gtk --quests  # headless: show the quest feed
+./target/release/discord-quest-gtk --run-quests  # headless: run the engine
+```
+
+Prebuilt AppImage / .deb / .rpm / PKGBUILD packages are **not published yet**;
+`packaging/` does not exist in this repository.
 
 ---
 
@@ -126,21 +148,6 @@ cargo run -- --scan --verify         # also call GET /users/@me for each account
 cargo run -- --quests                # verify, fetch and print the quest feed
 cargo run -- --run-quests            # complete every supported quest
 cargo run -- --run-quests --only ID  # complete one quest by id
-```
-
-### Building from Source
-
-```bash
-# Arch / CachyOS
-sudo pacman -S gtk4 libadwaita pkgconf base-devel rust
-
-# Ubuntu / Debian
-sudo apt install libgtk-4-dev libadwaita-1-dev pkg-config build-essential
-
-# Build & Test
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo build --release
 ```
 
 ---

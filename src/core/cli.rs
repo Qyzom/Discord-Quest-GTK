@@ -10,7 +10,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use crate::core::api::DiscordApi;
-use crate::core::engine::{self, EngineEvent, QuestState, RunConfig};
+use crate::core::engine::{self, EngineEvent, QuestState, QuestView, RunConfig};
 use crate::core::quest::Strategy;
 use crate::core::token::{self, Account};
 
@@ -178,7 +178,9 @@ fn run_account_quests(account: &Account, only: Option<String>, display_name: Opt
         return;
     };
     let stop = Arc::new(AtomicBool::new(false));
-    let last = std::cell::RefCell::new(HashMap::<String, QuestState>::new());
+    // The engine is chatty on purpose; the terminal only wants a line when the
+    // state changes or a minute of progress has passed.
+    let seen = std::cell::RefCell::new(HashMap::<String, (QuestState, i64)>::new());
 
     engine::run(
         RunConfig {
@@ -195,25 +197,37 @@ fn run_account_quests(account: &Account, only: Option<String>, display_name: Opt
                 println!("      {}", entry.text);
                 let _ = io::stdout().flush();
             }
-            EngineEvent::Snapshot { quests, .. } => {
-                for quest in quests {
-                    let mut seen = last.borrow_mut();
-                    if seen.get(&quest.id) == Some(&quest.state) {
-                        continue;
-                    }
-                    seen.insert(quest.id.clone(), quest.state);
-                    println!(
-                        "      · {} — {} ({})",
-                        truncate(&quest.name, 28),
-                        quest.state.label(),
-                        quest.progress_text()
-                    );
-                    let _ = io::stdout().flush();
-                }
+            EngineEvent::Snapshot { quests, .. } => report(&seen, quests),
+            EngineEvent::Progress { quest, .. } => report(&seen, vec![*quest]),
+            EngineEvent::Finished { .. } => {
+                println!("      проход по аккаунту завершён");
+                let _ = io::stdout().flush();
             }
-            EngineEvent::Progress { .. } | EngineEvent::Finished { .. } => {}
         },
     );
+}
+
+fn report(seen: &std::cell::RefCell<HashMap<String, (QuestState, i64)>>, quests: Vec<QuestView>) {
+    for quest in quests {
+        // One line per state change or per minute of progress.
+        let bucket = quest.value.floor() as i64 / 60;
+        {
+            let mut seen = seen.borrow_mut();
+            if let Some(last) = seen.get(&quest.id) {
+                if *last == (quest.state, bucket) {
+                    continue;
+                }
+            }
+            seen.insert(quest.id.clone(), (quest.state, bucket));
+        }
+        println!(
+            "      · {} — {} ({})",
+            truncate(&quest.name, 28),
+            quest.state.label(),
+            quest.progress_text()
+        );
+        let _ = io::stdout().flush();
+    }
 }
 
 fn truncate(text: &str, limit: usize) -> String {

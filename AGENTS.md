@@ -28,7 +28,8 @@ Discord-Quest-GTK/
 ├── Cargo.toml                      # Dependencies, release profile
 ├── Cargo.lock                      # Committed: this is an application, not a library
 ├── assets/
-│   └── icons/discord-quest-gtk.svg # Scalable Adwaita application icon
+│   ├── icons/discord-quest-gtk.svg # Scalable Adwaita application icon
+│   └── screenshots/quests.png      # README screenshot (rendered with DQGTK_SNAPSHOT)
 ├── src/
 │   ├── lib.rs
 │   ├── main.rs                     # AdwApplication entrypoint, --scan dispatch
@@ -78,7 +79,7 @@ Planned but absent: `core/spoof.rs`, `core/cdp.rs`, `ui/spoofer.rs`, `packaging/
 4. Video: `POST /quests/{id}/video-progress` every 7–9.5 s, timestamp advanced by real elapsed time plus jitter, matching the native player. The response carries `progress` and `completed_at`; the engine stops on completion, not merely on reaching the target.
 5. Desktop/activity: `POST /quests/{id}/heartbeat` every 30 s with `{stream_key: "call:<dm_channel>:<user_id>", application_id: "<quest app>", terminal: false}`. Discord credits wall-clock time between beats. On completion one `terminal: true` beat ends the session. The DM channel comes from `GET /users/@me/channels`; a guild voice channel (`guild:<guild>:<channel>:<user>`) is the fallback.
 6. Rewards: `POST /quests/{id}/claim-reward` with `{platform: 0, location: 11, is_targeted: false, metadata_sealed: null, traffic_metadata_sealed: <quest field>}`. A `400` carrying `captcha_key` becomes `ApiError::Captcha`; the quest stays complete and the UI tells the user to collect it in the client. Never retry a captcha challenge in a loop.
-7. One quest at a time per account, sequential by design. Every account gets its own `quest-engine` thread; the UI thread only receives `EngineEvent` snapshots.
+7. One quest at a time per account, sequential by design. Every account gets its own `quest-engine` thread; the UI thread only receives owned `EngineEvent`s — a full `Snapshot` when the list changes, a boxed `Progress` on each tick, `Log` lines and a final `Finished`.
 8. `429` is honoured with the server's `retry_after`, network errors abort after five consecutive failures, and a stop request is checked every 250 ms.
 
 ### Not implemented: `/proc` spoofer and CDP (`src/core/spoof.rs`, `src/core/cdp.rs`)

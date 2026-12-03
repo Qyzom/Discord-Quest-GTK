@@ -55,8 +55,9 @@ What works today:
 - Auto-enrols, auto-claims, runs in the background, one quest at a time per
   account, and reports live progress in the GTK window.
 - **Realistic pacing**, on by default: a random 20–120 s wait before the first
-  quest, 45–240 s between quests, 26–38 s heartbeat drift, a shuffled quest
-  order and a 20–120 s pause before claiming. It is not an anti-detection
+  quest, 45–240 s between quests, a 5–30 s warm-up before the first heartbeat,
+  26–38 s heartbeat drift, a shuffled quest order and a 20–120 s pause before
+  claiming. It is not an anti-detection
   guarantee — nothing is — but a run no longer looks like a metronome.
   `--fast` restores the fixed cadence.
 - If Discord challenges a reward claim with hCaptcha, the app says so instead of

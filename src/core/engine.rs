@@ -26,6 +26,8 @@ const HEARTBEAT_MIN_S: u64 = 26;
 const HEARTBEAT_MAX_S: u64 = 38;
 /// Delay before the first quest of a pass and between two quests.
 const START_GAP_S: (u64, u64) = (20, 120);
+/// Delay between enrolling and the first heartbeat, like a game loading.
+const WARMUP_S: (u64, u64) = (5, 30);
 const BETWEEN_QUESTS_S: (u64, u64) = (45, 240);
 /// Delay between "Discord says completed" and the claim request.
 const CLAIM_GAP_S: (u64, u64) = (20, 120);
@@ -67,6 +69,14 @@ impl Pacing {
             rand_secs(BETWEEN_QUESTS_S.0, BETWEEN_QUESTS_S.1)
         } else {
             Duration::from_secs(2)
+        }
+    }
+
+    fn warmup(self) -> Duration {
+        if self.realistic {
+            rand_secs(WARMUP_S.0, WARMUP_S.1)
+        } else {
+            Duration::ZERO
         }
     }
 
@@ -638,6 +648,12 @@ fn run_heartbeat(
     let mut failures = 0u32;
     let mut value = job.quest.progress_value(task_name);
 
+    // The first heartbeat does not land the same second the quest is enrolled:
+    // a real session spends a few seconds starting the game.
+    if !sleep_interruptible(pacing.warmup(), stop) {
+        return Ok(());
+    }
+
     loop {
         if stop.load(Ordering::Relaxed) || Instant::now() > deadline {
             break;
@@ -856,6 +872,15 @@ mod tests {
             let claim = Pacing::REALISTIC.before_claim().as_secs();
             assert!((CLAIM_GAP_S.0..=CLAIM_GAP_S.1).contains(&claim));
         }
+    }
+
+    #[test]
+    fn realistic_warmup_precedes_the_first_heartbeat() {
+        for _ in 0..100 {
+            let warmup = Pacing::REALISTIC.warmup().as_secs();
+            assert!((WARMUP_S.0..=WARMUP_S.1).contains(&warmup));
+        }
+        assert!(Pacing::FAST.warmup().is_zero());
     }
 
     #[test]

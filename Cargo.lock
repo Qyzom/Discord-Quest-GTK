@@ -132,6 +132,7 @@ dependencies = [
 name = "discord-quest-gtk"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "glib",
  "gtk4",
  "libadwaita",

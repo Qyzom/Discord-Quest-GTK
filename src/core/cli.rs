@@ -1,17 +1,29 @@
-//! Headless entry point: `discord-quest-gtk --scan [--verify]`.
+//! Headless entry points: `--scan [--verify]`, `--quests`, `--run-quests`.
 //!
-//! Exists so discovery can be tested, scripted and shown in a terminal without a
-//! display server. It prints the same information the account page does, minus
-//! anything secret.
+//! These exist so discovery and the quest engine can be tested, scripted and
+//! shown in a terminal without a display server. Nothing here prints a token.
 
+use std::collections::HashMap;
 use std::io::{self, Write};
 use std::process::ExitCode;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
-use crate::core::api;
-use crate::core::token;
+use crate::core::api::DiscordApi;
+use crate::core::engine::{self, EngineEvent, QuestState, RunConfig};
+use crate::core::quest::Strategy;
+use crate::core::token::{self, Account};
 
 pub fn run_scan() -> ExitCode {
-    let verify = std::env::args().skip(1).any(|arg| arg == "--verify");
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let verify = args.iter().any(|arg| arg == "--verify");
+    let list_quests = args.iter().any(|arg| arg == "--quests");
+    let run_quests = args.iter().any(|arg| arg == "--run-quests");
+    let only = args
+        .iter()
+        .position(|arg| arg == "--only")
+        .and_then(|index| args.get(index + 1))
+        .cloned();
     let report = token::scan_default();
     let mut out = io::stdout().lock();
 
@@ -62,8 +74,9 @@ pub fn run_scan() -> ExitCode {
             clients.join(", "),
             account.token.length()
         );
-        if verify {
-            match api::verify(&account.token) {
+        let mut display_name = None;
+        if verify || list_quests || run_quests {
+            match crate::core::api::verify(&account.token) {
                 Ok(identity) => {
                     let _ = writeln!(
                         out,
@@ -71,15 +84,25 @@ pub fn run_scan() -> ExitCode {
                         identity.display_name(),
                         identity.username
                     );
+                    display_name = Some(identity.display_name());
                 }
                 Err(err) => {
                     let _ = writeln!(out, "      ошибка: {}", err.message());
+                    continue;
                 }
             }
         }
+        if list_quests {
+            list_account_quests(&mut out, account);
+        }
+        if run_quests {
+            drop(out);
+            run_account_quests(account, only.clone(), display_name);
+            out = io::stdout().lock();
+        }
     }
 
-    if !verify {
+    if !verify && !list_quests && !run_quests {
         let _ = writeln!(
             out,
             "\nТокены не показываются. Для проверки: --scan --verify"
@@ -87,4 +110,117 @@ pub fn run_scan() -> ExitCode {
     }
     let _ = out.flush();
     ExitCode::SUCCESS
+}
+
+fn list_account_quests(out: &mut impl Write, account: &Account) {
+    let api = match DiscordApi::new(account.token.clone()) {
+        Ok(api) => api,
+        Err(error) => {
+            let _ = writeln!(out, "      квесты: {}", error.message());
+            return;
+        }
+    };
+    let feed = match api.fetch_quests() {
+        Ok(feed) => feed,
+        Err(error) => {
+            let _ = writeln!(out, "      квесты: {}", error.message());
+            return;
+        }
+    };
+
+    let _ = writeln!(
+        out,
+        "      квестов: {} (недоступных аккаунту: {})",
+        feed.quests.len(),
+        feed.excluded_quests.len()
+    );
+    for quest in &feed.quests {
+        if quest.preview {
+            continue;
+        }
+        let Some(choice) = quest.best_task() else {
+            continue;
+        };
+        let status = quest.status();
+        let value = quest.progress_value(&choice.name);
+        let state = if status.is_some_and(|status| status.is_claimed()) {
+            "получено"
+        } else if status.is_some_and(|status| status.is_completed()) {
+            "выполнен"
+        } else if quest.is_expired() {
+            "истёк"
+        } else if choice.strategy.is_supported() {
+            "доступен"
+        } else {
+            "пропуск"
+        };
+        let detail = match choice.strategy {
+            Strategy::Unsupported(reason) => format!(" — {reason}"),
+            _ => String::new(),
+        };
+        let _ = writeln!(
+            out,
+            "        {:<24} {:<12} {:>6.0}/{:<6.0} {:<10}{}{}",
+            truncate(&quest.display_name(), 24),
+            choice.strategy.label(),
+            value,
+            choice.target,
+            state,
+            quest.reward_name().unwrap_or_else(|| "—".into()),
+            detail
+        );
+    }
+}
+
+fn run_account_quests(account: &Account, only: Option<String>, display_name: Option<String>) {
+    let Some(user_id) = account.user_id else {
+        println!("      выполнение: нет user id");
+        return;
+    };
+    let stop = Arc::new(AtomicBool::new(false));
+    let last = std::cell::RefCell::new(HashMap::<String, QuestState>::new());
+
+    engine::run(
+        RunConfig {
+            account_key: account.key.clone(),
+            token: account.token.clone(),
+            user_id: user_id.to_string(),
+            display_name: display_name.unwrap_or_else(|| account.display_name()),
+            claim_rewards: true,
+            only_quest: only,
+            stop,
+        },
+        move |event| match event {
+            EngineEvent::Log(entry) => {
+                println!("      {}", entry.text);
+                let _ = io::stdout().flush();
+            }
+            EngineEvent::Snapshot { quests, .. } => {
+                for quest in quests {
+                    let mut seen = last.borrow_mut();
+                    if seen.get(&quest.id) == Some(&quest.state) {
+                        continue;
+                    }
+                    seen.insert(quest.id.clone(), quest.state);
+                    println!(
+                        "      · {} — {} ({})",
+                        truncate(&quest.name, 28),
+                        quest.state.label(),
+                        quest.progress_text()
+                    );
+                    let _ = io::stdout().flush();
+                }
+            }
+            EngineEvent::Progress { .. } | EngineEvent::Finished { .. } => {}
+        },
+    );
+}
+
+fn truncate(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_string();
+    }
+    let mut short: String = text.chars().take(limit.saturating_sub(1)).collect();
+    short.push('…');
+    short
 }

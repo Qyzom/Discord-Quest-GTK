@@ -6,16 +6,18 @@ Technical architecture memo and maintenance guide for **Discord-Quest-GTK**, a n
 
 ## Version Changelog
 
-- **v0.1.0 (account discovery, implemented)**:
+- **v0.1.0 (discovery + autonomous quests, implemented)**:
   - **Native GTK4 / Libadwaita shell:** `AdwApplicationWindow`, `AdwViewStack` with `Аккаунты` / `Журнал` / `Настройки`, `AdwPreferencesGroup` cards, `AdwAvatar`, status bar with a spinner, `AdwAboutDialog`.
   - **Multi-client token discovery:** native XDG, Flatpak (`~/.var/app/*/config/*`), Snap (`~/snap/*/current/.config/*`), known clients plus a `*cord` heuristic. LevelDB tables are parsed in UTF-8 and UTF-16LE, the account id is decoded from the token, duplicate sessions are merged into one account with several sources.
   - **Identity check:** one `GET /users/@me` per account on a worker thread; `401` marks the token dead, `429`/network failures are reported without retry storms.
-  - **Headless mode:** `--scan [--verify]` prints the same report without a display server.
-  - **Not implemented yet:** quest fetching/enrolment, progress heartbeats, `/proc` spoofing, CDP. The README/AGENTS sections below describe the intended design for those, not shipped code.
+  - **Quest feed:** `GET /quests/@me` is parsed into typed models (`core/quest.rs`), including `task_config_v2`, `user_status.progress`, rewards and the sealed traffic metadata. Every task type Discord sends is recognised.
+  - **Autonomous engine:** `core/engine.rs` enrols with `POST /quests/{id}/enroll`, completes video quests with `/video-progress` on the native 7–9.5 s cadence, and desktop/activity quests with `/heartbeat` every 30 s using a `call:<dm>:<user_id>` stream key plus the quest's `application_id`. Rewards are claimed with `/claim-reward`.
+  - **Unsupported by design:** console tasks (`PLAY_ON_XBOX`, `PLAY_ON_PLAYSTATION`) and `STREAM_ON_DESKTOP` are shown and skipped with a reason. No `/proc` spoofing, no CDP, no OAuth bypass.
+  - **Headless mode:** `--scan [--verify]`, `--quests`, `--run-quests [--only <id>]` print the same information without a display server.
 - **v0.2.0 (planned)**:
-  - **Discord Quests API Client:** `reqwest` client for fetching active quests, enrolling, and tracking completion progress.
-  - **Native `/proc` Process Spoofing:** isolated dummy ELF execution with `argv[0]` / `PR_SET_NAME` spoofing and cleanup on completion or `SIGTERM` — only after the Linux executable-entry experiment described in section 2.
-  - **CDP Fallback Mode:** `tokio-tungstenite` client for `--remote-debugging-port` store injection.
+  - **CDP store injection:** attach to a client launched with `--remote-debugging-port` and patch the in-memory running-game store, for quests where the REST heartbeat is rejected.
+  - **Secret Service decryption:** read `v10`/`v11` LevelDB values through `org.freedesktop.secrets` instead of reporting them as encrypted.
+  - **Linux executable spike follow-up:** if Discord ever ships `os: "linux"` entries for quest applications, revisit a native `/proc` spoofer.
 
 ---
 
@@ -32,22 +34,25 @@ Discord-Quest-GTK/
 │   ├── main.rs                     # AdwApplication entrypoint, --scan dispatch
 │   ├── core/
 │   │   ├── mod.rs
-│   │   ├── api.rs                  # GET /users/@me identity check (blocking, worker thread)
-│   │   ├── cli.rs                  # --scan [--verify] headless report
+│   │   ├── api.rs                  # Discord REST client (identity, quests, heartbeat, claim)
+│   │   ├── cli.rs                  # --scan / --quests / --run-quests headless mode
 │   │   ├── config.rs               # XDG paths + settings.json (never contains a token)
+│   │   ├── engine.rs               # autonomous quest loop + UI view models
 │   │   ├── log.rs                  # Level/LogEntry + token redaction
+│   │   ├── quest.rs                # Quest/task models, strategy selection, RFC 3339
 │   │   └── token.rs                # LevelDB token discovery, client table, grouping
 │   └── ui/
 │       ├── mod.rs                  # Adw shell, State, worker bridge, snapshot hook
 │       ├── accounts.rs             # Account + client rows (Pango-escaped)
 │       ├── log.rs                  # Log panel
+│       ├── quests.rs               # Quest cards, progress, run/stop buttons
 │       └── settings.rs             # Preferences + About dialog
 └── tests/
     └── core_tests.rs               # Token parsing, extraction, scan walk, redaction
 ```
 
-Planned but absent: `core/spoof.rs`, `core/cdp.rs`, `ui/quests.rs`, `ui/spoofer.rs`,
-`packaging/*`, `.github/workflows/release.yml`. Do not document them as shipped.
+Planned but absent: `core/spoof.rs`, `core/cdp.rs`, `ui/spoofer.rs`, `packaging/*`,
+`.github/workflows/release.yml`. Do not document them as shipped.
 
 ---
 
@@ -66,16 +71,20 @@ Planned but absent: `core/spoof.rs`, `core/cdp.rs`, `ui/quests.rs`, `ui/spoofer.
 7. `v10`/`v11` values (Secret Service encrypted) are **detected and reported**, not decrypted: the UI says the value is encrypted. Do not claim keyring support until it exists.
 8. **Security Rule:** Tokens stay in memory (`Zeroizing<String>`, redacted `Debug`). `core::log::redact` scrubs token-shaped substrings from every log line and error message. No token fragments are shown in the UI — only its length.
 
-### Linux Process Spoofing (`src/core/spoof.rs`)
-Discord's Linux client scans `/proc/<pid>/exe`, `/proc/<pid>/cmdline`, and `/proc/<pid>/comm` to match running binaries against its detectable games database.
-1. Creates a temporary isolated directory under `$XDG_RUNTIME_DIR/discord-quest-gtk/<quest_id>/` (or `/tmp` fallback) matching the expected relative path structure if required.
-2. Places or symlinks a minimal static/tiny sleep-loop binary under the target executable name.
-3. Spawns the child process with `PR_SET_PDEATHSIG(SIGTERM)` (via `nix` / `libc`) so no orphan processes remain if the app crashes or exits.
-4. Tracks elapsed duration and terminates + cleans up the temporary directory upon quest completion or user cancellation.
+### Quest Engine (`src/core/quest.rs`, `src/core/engine.rs`, implemented)
+1. `GET /quests/@me` is deserialised into `QuestFeed` / `Quest` / `QuestConfig` / `TaskConfig` / `UserStatus`. `task_config_v2.tasks` is a map keyed by task name; the `type` field is the authoritative kind.
+2. `Quest::best_task` picks a strategy in this order: `WATCH_VIDEO` / `WATCH_VIDEO_ON_MOBILE` → `Strategy::Video`; `PLAY_ACTIVITY` / `ACHIEVEMENT_IN_ACTIVITY` → `Strategy::Activity`; `PLAY_ON_DESKTOP` → `Strategy::Desktop`; everything else → `Strategy::Unsupported(reason)`. A quest is driven through its first supported task; Discord credits any one task that reaches the target.
+3. Enrolment is `POST /quests/{id}/enroll` with `{location: 11, is_targeted: false, metadata_sealed: null, traffic_metadata_sealed: <quest field>}`.
+4. Video: `POST /quests/{id}/video-progress` every 7–9.5 s, timestamp advanced by real elapsed time plus jitter, matching the native player. The response carries `progress` and `completed_at`; the engine stops on completion, not merely on reaching the target.
+5. Desktop/activity: `POST /quests/{id}/heartbeat` every 30 s with `{stream_key: "call:<dm_channel>:<user_id>", application_id: "<quest app>", terminal: false}`. Discord credits wall-clock time between beats. On completion one `terminal: true` beat ends the session. The DM channel comes from `GET /users/@me/channels`; a guild voice channel (`guild:<guild>:<channel>:<user>`) is the fallback.
+6. Rewards: `POST /quests/{id}/claim-reward` with `{platform: 0, location: 11, is_targeted: false, metadata_sealed: null, traffic_metadata_sealed: <quest field>}`. A `400` carrying `captcha_key` becomes `ApiError::Captcha`; the quest stays complete and the UI tells the user to collect it in the client. Never retry a captcha challenge in a loop.
+7. One quest at a time per account, sequential by design. Every account gets its own `quest-engine` thread; the UI thread only receives `EngineEvent` snapshots.
+8. `429` is honoured with the server's `retry_after`, network errors abort after five consecutive failures, and a stop request is checked every 250 ms.
 
-### CDP Fallback (`src/core/cdp.rs`)
-- Connects to `http://127.0.0.1:<port>/json` when Discord is launched with `--remote-debugging-port=<port>`.
-- Attaches via `tokio-tungstenite` to the Discord renderer target for `Runtime.evaluate` / video quest heartbeat emulation.
+### Not implemented: `/proc` spoofer and CDP (`src/core/spoof.rs`, `src/core/cdp.rs`)
+- **Spike result:** every current quest application in `GET /applications/public` has `executables[]` entries for `win32` (and sometimes `darwin`) but **none for `linux`**. Discord's Linux client matches `/proc` against that database, so a fake process cannot register these games. Do not add a `/proc` spoofer until a quest application actually ships a `linux` executable entry.
+- A REST heartbeat with only `application_id` does not advance `PLAY_ON_DESKTOP`; the `call:` stream key does. That is why the engine uses the stream-key form.
+- **CDP** (attach to `--remote-debugging-port`, patch the in-memory running-game store) is the planned fallback for quests the REST heartbeat rejects. It is not shipped.
 
 ---
 
@@ -83,7 +92,7 @@ Discord's Linux client scans `/proc/<pid>/exe`, `/proc/<pid>/cmdline`, and `/pro
 
 1. **Native GTK4 + Libadwaita Only:** No custom CSS hacks, no emoji characters in UI strings, only standard Adwaita symbolic icons (`*-symbolic`). Verify an icon exists in the current Adwaita theme before using it: a missing name renders as the white "broken image" box (`emblem-ok-symbolic` is already gone from modern Adwaita; use `object-select-symbolic`).
 2. **Pango markup is on for Adwaita rows:** `AdwActionRow` / `AdwExpanderRow` / `AdwSwitchRow` titles and subtitles are parsed as markup. Every dynamic string (username, path, token length, error text) must go through `ui::escape` before it reaches a row, or a `<` in a path breaks the row with a `Gtk-WARNING`.
-3. **Non-Blocking UI:** All HTTP requests, LevelDB scans, Secret Service queries, and process supervision run on worker threads, communicating with the GTK main loop through `std::sync::mpsc` drained by `glib::timeout_add_local` (80 ms). No `await` and no blocking IO on the main loop. The only worker today is `discovery-worker`; it receives owned `Command`s and sends owned `Event`s, so no GTK type ever crosses a thread.
+3. **Non-Blocking UI:** All HTTP requests, LevelDB scans and quest heartbeats run off the GTK main loop. `discovery-worker` handles `Scan` / `Verify` and spawns one `quest-engine` thread per account; both send owned `Event`s through `std::sync::mpsc`, drained by `glib::timeout_add_local` (80 ms). No `await` and no blocking IO on the main loop, and no GTK type ever crosses a thread.
 4. **No Secret Leakage:** Redact authorization headers and tokens in all error messages and UI diagnostic logs. Never print a token prefix or suffix "for debugging" — a fragment is a credential leak too.
 5. **State ownership:** widgets, tokens and `Rc<State>` live on the main thread; workers only get cloned `SecretToken`s and plain data. If a new feature needs the reverse, it is the wrong design.
 6. **Verification Gate:** Before any commit or release, run:

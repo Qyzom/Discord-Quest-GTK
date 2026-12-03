@@ -1,18 +1,34 @@
-//! Discord REST client: the small surface we need to say whether a discovered
-//! token is still alive, and later to read quests.
+//! Discord REST client for quests and identity.
 //!
-//! Nothing here retries in a loop and nothing here logs a credential. Errors are
-//! scrubbed through [`crate::core::log::redact`] before they become user visible.
+//! The requests are shaped like the official Linux desktop client: same user
+//! agent, same `X-Super-Properties`. That is not a guarantee of anything, but a
+//! request that looks like a browser fetch from a Rust binary is a much louder
+//! signal than one that looks like the client Discord shipped.
+//!
+//! Everything here is blocking and belongs on a worker thread. Nothing logs a
+//! credential; errors are scrubbed through [`crate::core::log::redact`].
 
 use std::time::Duration;
 
+use base64::Engine;
+use reqwest::blocking::{Client, RequestBuilder, Response};
+use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 
-use crate::core::log::{redact, LogEntry};
+use crate::core::log::redact;
+use crate::core::quest::{QuestFeed, UserStatus};
 use crate::core::token::SecretToken;
 
 const API: &str = "https://discord.com/api/v10";
-const TIMEOUT: Duration = Duration::from_secs(15);
+const TIMEOUT: Duration = Duration::from_secs(20);
+
+/// Build number and Electron version of a recent stable Linux build. Discord
+/// does not verify these against a release manifest, but a wildly old value is
+/// an easy outlier, so this is bumped with the client.
+const CLIENT_VERSION: &str = "1.0.9255";
+const CLIENT_BUILD: u64 = 400_000;
+const CHROME_VERSION: &str = "138.0.7204.251";
+const ELECTRON_VERSION: &str = "37.2.6";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Identity {
@@ -42,28 +58,60 @@ impl Identity {
 }
 
 #[derive(Debug, Clone)]
-pub enum VerifyError {
+pub enum ApiError {
     Unauthorized,
-    RateLimited,
-    Http(u16),
+    RateLimited {
+        retry_after: f64,
+    },
+    /// Discord wants an hCaptcha token, which only the client UI can produce.
+    Captcha,
+    Http {
+        status: u16,
+        message: String,
+    },
     Network(String),
     Malformed(String),
 }
 
-impl VerifyError {
-    /// A short, token free sentence for the UI and the log.
+impl ApiError {
+    /// Every user-visible error string goes through [`crate::core::log::redact`]:
+    /// a body or a URL detail must never be able to carry a token.
     pub fn message(&self) -> String {
+        crate::core::log::redact(&self.raw_message())
+    }
+
+    fn raw_message(&self) -> String {
         match self {
             Self::Unauthorized => "токен больше не действителен (401)".to_string(),
-            Self::RateLimited => "Discord ограничил частоту запросов (429)".to_string(),
-            Self::Http(status) => format!("Discord ответил HTTP {status}"),
+            Self::RateLimited { retry_after } => {
+                format!("Discord ограничил частоту запросов (429, {retry_after:.0} с)")
+            }
+            Self::Captcha => "Discord требует капчу — награду нужно забрать в клиенте".to_string(),
+            Self::Http { status, message } => {
+                if message.is_empty() {
+                    format!("Discord ответил HTTP {status}")
+                } else {
+                    format!("Discord ответил HTTP {status}: {message}")
+                }
+            }
             Self::Network(detail) => format!("сеть недоступна: {detail}"),
             Self::Malformed(detail) => format!("неожиданный ответ Discord: {detail}"),
         }
     }
 
-    pub fn log_entry(&self, who: &str) -> LogEntry {
-        LogEntry::error(format!("{who}: {}", self.message()))
+    pub fn is_unauthorized(&self) -> bool {
+        matches!(self, Self::Unauthorized)
+    }
+
+    pub fn retry_after(&self) -> Option<f64> {
+        match self {
+            Self::RateLimited { retry_after } => Some(*retry_after),
+            _ => None,
+        }
+    }
+
+    pub fn log_entry(&self, who: &str) -> crate::core::log::LogEntry {
+        crate::core::log::LogEntry::error(format!("{who}: {}", self.message()))
     }
 }
 
@@ -79,43 +127,297 @@ struct MeResponse {
     avatar: Option<String>,
 }
 
-/// Calls `GET /users/@me` with the token. Blocking on purpose: the caller runs it
-/// on a worker thread, never on the GTK main loop.
-pub fn verify(token: &SecretToken) -> Result<Identity, VerifyError> {
-    let client = reqwest::blocking::Client::builder()
-        .timeout(TIMEOUT)
-        .user_agent(user_agent())
-        .build()
-        .map_err(|err| VerifyError::Network(redact(&err.to_string())))?;
+#[derive(Deserialize)]
+struct Channel {
+    id: String,
+    #[serde(default)]
+    #[serde(rename = "type")]
+    kind: i64,
+}
 
-    let response = client
-        .get(format!("{API}/users/@me"))
-        .header("Authorization", token.expose())
-        .send()
-        .map_err(|err| VerifyError::Network(redact(&err.to_string())))?;
+#[derive(Deserialize)]
+struct Guild {
+    id: String,
+}
 
-    match response.status().as_u16() {
-        200 => {
-            let me: MeResponse = response
-                .json()
-                .map_err(|err| VerifyError::Malformed(redact(&err.to_string())))?;
-            Ok(Identity {
-                id: me.id,
-                username: me.username,
-                global_name: me.global_name.filter(|name| !name.is_empty()),
-                discriminator: me.discriminator,
-                avatar: me.avatar,
-            })
-        }
-        401 | 403 => Err(VerifyError::Unauthorized),
-        429 => Err(VerifyError::RateLimited),
-        status => Err(VerifyError::Http(status)),
+#[derive(Deserialize)]
+struct GuildChannel {
+    id: String,
+    #[serde(default)]
+    #[serde(rename = "type")]
+    kind: i64,
+}
+
+#[derive(Deserialize)]
+struct DiscordErrorBody {
+    #[serde(default)]
+    message: String,
+    #[serde(default)]
+    retry_after: Option<f64>,
+    #[serde(default)]
+    captcha_key: Option<serde_json::Value>,
+    #[serde(default)]
+    captcha_sitekey: Option<String>,
+}
+
+/// A token bound to an HTTP client and the headers the desktop client sends.
+pub struct DiscordApi {
+    client: Client,
+    token: SecretToken,
+}
+
+impl DiscordApi {
+    pub fn new(token: SecretToken) -> Result<Self, ApiError> {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(
+            reqwest::header::AUTHORIZATION,
+            reqwest::header::HeaderValue::from_str(token.expose())
+                .map_err(|_| ApiError::Unauthorized)?,
+        );
+        headers.insert(
+            "X-Super-Properties",
+            reqwest::header::HeaderValue::from_str(&super_properties())
+                .map_err(|_| ApiError::Malformed("super properties".into()))?,
+        );
+        headers.insert(
+            reqwest::header::ACCEPT,
+            reqwest::header::HeaderValue::from_static("*/*"),
+        );
+        headers.insert(
+            reqwest::header::CONTENT_TYPE,
+            reqwest::header::HeaderValue::from_static("application/json"),
+        );
+
+        let client = Client::builder()
+            .timeout(TIMEOUT)
+            .user_agent(user_agent())
+            .default_headers(headers)
+            .build()
+            .map_err(|err| ApiError::Network(redact(&err.to_string())))?;
+
+        Ok(Self { client, token })
     }
+
+    pub fn token(&self) -> &SecretToken {
+        &self.token
+    }
+
+    /// `GET /users/@me`
+    pub fn verify(&self) -> Result<Identity, ApiError> {
+        let response = self.send(self.client.get(format!("{API}/users/@me")))?;
+        let me: MeResponse = response
+            .json()
+            .map_err(|err| ApiError::Malformed(redact(&err.to_string())))?;
+        Ok(Identity {
+            id: me.id,
+            username: me.username,
+            global_name: me.global_name.filter(|name| !name.is_empty()),
+            discriminator: me.discriminator,
+            avatar: me.avatar,
+        })
+    }
+
+    /// `GET /quests/@me`
+    pub fn fetch_quests(&self) -> Result<QuestFeed, ApiError> {
+        let response = self.send(self.client.get(format!("{API}/quests/@me")))?;
+        response
+            .json()
+            .map_err(|err| ApiError::Malformed(redact(&err.to_string())))
+    }
+
+    /// `POST /quests/{id}/enroll`
+    pub fn enroll(&self, quest_id: &str, sealed: Option<&str>) -> Result<UserStatus, ApiError> {
+        let body = serde_json::json!({
+            "location": 11,
+            "is_targeted": false,
+            "metadata_sealed": null,
+            "traffic_metadata_sealed": sealed,
+        });
+        let response = self.send(
+            self.client
+                .post(format!("{API}/quests/{quest_id}/enroll"))
+                .json(&body),
+        )?;
+        response
+            .json()
+            .map_err(|err| ApiError::Malformed(redact(&err.to_string())))
+    }
+
+    /// `POST /quests/{id}/heartbeat` with a voice/DM stream key.
+    pub fn heartbeat(
+        &self,
+        quest_id: &str,
+        application_id: &str,
+        stream_key: &str,
+        terminal: bool,
+    ) -> Result<UserStatus, ApiError> {
+        let body = serde_json::json!({
+            "stream_key": stream_key,
+            "application_id": application_id,
+            "terminal": terminal,
+        });
+        let response = self.send(
+            self.client
+                .post(format!("{API}/quests/{quest_id}/heartbeat"))
+                .json(&body),
+        )?;
+        response
+            .json()
+            .map_err(|err| ApiError::Malformed(redact(&err.to_string())))
+    }
+
+    /// `POST /quests/{id}/video-progress`
+    pub fn video_progress(&self, quest_id: &str, timestamp: f64) -> Result<UserStatus, ApiError> {
+        let body = serde_json::json!({ "timestamp": timestamp });
+        let response = self.send(
+            self.client
+                .post(format!("{API}/quests/{quest_id}/video-progress"))
+                .json(&body),
+        )?;
+        response
+            .json()
+            .map_err(|err| ApiError::Malformed(redact(&err.to_string())))
+    }
+
+    /// `POST /quests/{id}/claim-reward`
+    pub fn claim(
+        &self,
+        quest_id: &str,
+        sealed: Option<&str>,
+    ) -> Result<serde_json::Value, ApiError> {
+        let body = serde_json::json!({
+            "platform": 0,
+            "location": 11,
+            "is_targeted": false,
+            "metadata_sealed": null,
+            "traffic_metadata_sealed": sealed,
+        });
+        let response = self.send(
+            self.client
+                .post(format!("{API}/quests/{quest_id}/claim-reward"))
+                .json(&body),
+        )?;
+        response
+            .json()
+            .map_err(|err| ApiError::Malformed(redact(&err.to_string())))
+    }
+
+    /// A stream key Discord accepts for activity/desktop heartbeats.
+    ///
+    /// A DM call is the least intrusive option: it needs no server, no second
+    /// participant and no Go Live session. Falls back to the first voice channel
+    /// the account can see.
+    pub fn stream_key(&self, user_id: &str) -> Result<String, ApiError> {
+        let channels: Vec<Channel> = self
+            .send(self.client.get(format!("{API}/users/@me/channels")))?
+            .json()
+            .map_err(|err| ApiError::Malformed(redact(&err.to_string())))?;
+        if let Some(dm) = channels
+            .iter()
+            .find(|channel| channel.kind == 1)
+            .or_else(|| channels.iter().find(|channel| channel.kind == 3))
+        {
+            return Ok(format!("call:{}:{user_id}", dm.id));
+        }
+
+        let guilds: Vec<Guild> = self
+            .send(self.client.get(format!("{API}/users/@me/guilds")))?
+            .json()
+            .map_err(|err| ApiError::Malformed(redact(&err.to_string())))?;
+        for guild in guilds.iter().take(10) {
+            let channels: Vec<GuildChannel> = self
+                .send(
+                    self.client
+                        .get(format!("{API}/guilds/{}/channels", guild.id)),
+                )?
+                .json()
+                .map_err(|err| ApiError::Malformed(redact(&err.to_string())))?;
+            if let Some(voice) = channels.iter().find(|channel| channel.kind == 2) {
+                return Ok(format!("guild:{}:{}:{user_id}", guild.id, voice.id));
+            }
+        }
+
+        Err(ApiError::Malformed(
+            "нет ни личных сообщений, ни голосовых каналов для stream_key".into(),
+        ))
+    }
+
+    fn send(&self, request: RequestBuilder) -> Result<Response, ApiError> {
+        let response = request
+            .send()
+            .map_err(|err| ApiError::Network(redact(&err.to_string())))?;
+        let status = response.status();
+        if status.is_success() {
+            return Ok(response);
+        }
+
+        let retry_after = response
+            .headers()
+            .get("retry-after")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<f64>().ok());
+
+        let body: Option<DiscordErrorBody> = response.json().ok();
+        let message = body
+            .as_ref()
+            .map(|body| redact(&body.message))
+            .unwrap_or_default();
+
+        match status {
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(ApiError::Unauthorized),
+            StatusCode::TOO_MANY_REQUESTS => Err(ApiError::RateLimited {
+                retry_after: retry_after
+                    .or_else(|| body.as_ref().and_then(|body| body.retry_after))
+                    .unwrap_or(5.0),
+            }),
+            _ if body.as_ref().is_some_and(|body| {
+                body.captcha_key.is_some() || body.captcha_sitekey.is_some()
+            }) =>
+            {
+                Err(ApiError::Captcha)
+            }
+            _ => Err(ApiError::Http {
+                status: status.as_u16(),
+                message,
+            }),
+        }
+    }
+}
+
+/// Kept for the identity check that predates the quest client.
+pub fn verify(token: &SecretToken) -> Result<Identity, ApiError> {
+    DiscordApi::new(token.clone())?.verify()
+}
+
+fn super_properties() -> String {
+    let payload = format!(
+        "{{\"os\":\"Linux\",\"browser\":\"Discord Client\",\"device\":\"\",\
+         \"system_locale\":\"en-US\",\"client_version\":\"{CLIENT_VERSION}\",\
+         \"release_channel\":\"stable\",\"client_build_number\":{CLIENT_BUILD},\
+         \"native_build_number\":null,\"client_event_source\":null}}"
+    );
+    base64::engine::general_purpose::STANDARD.encode(payload)
 }
 
 pub fn user_agent() -> String {
     format!(
-        "Discord-Quest-GTK/{} (+https://github.com/Qyzom/Discord-Quest-GTK)",
-        env!("CARGO_PKG_VERSION")
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) \
+         discord/{CLIENT_VERSION} Chrome/{CHROME_VERSION} Electron/{ELECTRON_VERSION} \
+         Safari/537.36"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn super_properties_are_base64_json() {
+        let decoded = base64::engine::general_purpose::STANDARD
+            .decode(super_properties())
+            .expect("base64");
+        let json: serde_json::Value = serde_json::from_slice(&decoded).expect("json");
+        assert_eq!(json["os"], "Linux");
+        assert_eq!(json["client_version"], CLIENT_VERSION);
+    }
 }

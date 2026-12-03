@@ -7,18 +7,23 @@
 
 pub(crate) mod accounts;
 pub(crate) mod log;
+pub(crate) mod quests;
 pub(crate) mod settings;
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
 
-use crate::core::api::{Identity, VerifyError};
+use crate::core::api::{ApiError, Identity};
 use crate::core::config::Settings;
+use crate::core::engine::{self, EngineEvent, RunConfig};
 use crate::core::log::LogEntry;
 use crate::core::token::{self, Account, ClientScan, SecretToken, Verification};
 
@@ -49,6 +54,7 @@ pub(crate) struct VerifyJob {
 pub(crate) enum Command {
     Scan,
     Verify(Vec<VerifyJob>),
+    StartQuests(Box<RunConfig>),
 }
 
 pub enum Event {
@@ -56,9 +62,10 @@ pub enum Event {
     ScanDone(Box<token::ScanReport>),
     Verified {
         key: String,
-        result: Result<Identity, VerifyError>,
+        result: Result<Identity, ApiError>,
     },
     VerifyDone,
+    Engine(EngineEvent),
 }
 
 pub struct State {
@@ -67,6 +74,9 @@ pub struct State {
     accounts_box: gtk::Box,
     clients_box: gtk::Box,
     empty: adw::StatusPage,
+    quests_box: gtk::Box,
+    quests_empty: adw::StatusPage,
+    quests_run: gtk::Button,
     spinner: gtk::Spinner,
     status_label: gtk::Label,
     refresh: gtk::Button,
@@ -75,6 +85,8 @@ pub struct State {
     settings: Rc<RefCell<Settings>>,
     accounts: RefCell<Vec<Account>>,
     clients: RefCell<Vec<ClientScan>>,
+    quests: RefCell<Vec<quests::AccountQuests>>,
+    runs: RefCell<HashMap<String, Arc<AtomicBool>>>,
     profiles_checked: Cell<usize>,
     busy: Cell<bool>,
     verify_total: Cell<usize>,
@@ -98,6 +110,41 @@ fn build(app: &adw::Application) {
         .build();
 
     let stack = adw::ViewStack::new();
+
+    // --- quests page -------------------------------------------------------
+    let quests_page = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .build();
+    let quests_content = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(18)
+        .margin_top(18)
+        .margin_bottom(18)
+        .margin_start(12)
+        .margin_end(12)
+        .build();
+    let quests_clamp = adw::Clamp::new();
+    quests_clamp.set_maximum_size(760);
+    quests_clamp.set_child(Some(&quests_content));
+    quests_page.set_child(Some(&quests_clamp));
+    let quests_controls_parent = quests_content.clone();
+
+    let quests_empty = adw::StatusPage::builder()
+        .icon_name("starred-symbolic")
+        .title("Квестов пока нет")
+        .description(
+            "Проверьте токены на странице «Аккаунты». Квесты загружаются с \
+             discord.com и обновляются по мере выполнения.",
+        )
+        .build();
+    let quests_box = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(18)
+        .build();
+    quests_content.append(&quests_empty);
+    quests_content.append(&quests_box);
+    stack.add_titled_with_icon(&quests_page, Some("quests"), "Квесты", "starred-symbolic");
 
     // --- accounts page -----------------------------------------------------
     let accounts_page = gtk::ScrolledWindow::builder()
@@ -168,6 +215,9 @@ fn build(app: &adw::Application) {
         accounts_box,
         clients_box,
         empty: empty.clone(),
+        quests_box,
+        quests_empty,
+        quests_run: gtk::Button::from_icon_name("media-playback-start-symbolic"),
         spinner: gtk::Spinner::new(),
         status_label: gtk::Label::new(Some("Готово")),
         refresh: gtk::Button::from_icon_name("view-refresh-symbolic"),
@@ -176,6 +226,8 @@ fn build(app: &adw::Application) {
         settings: Rc::new(RefCell::new(Settings::load())),
         accounts: RefCell::new(Vec::new()),
         clients: RefCell::new(Vec::new()),
+        quests: RefCell::new(Vec::new()),
+        runs: RefCell::new(HashMap::new()),
         profiles_checked: Cell::new(0),
         busy: Cell::new(false),
         verify_total: Cell::new(0),
@@ -192,6 +244,54 @@ fn build(app: &adw::Application) {
         "Настройки",
         "emblem-system-symbolic",
     );
+
+    // --- quest controls ----------------------------------------------------
+    let controls = adw::PreferencesGroup::builder()
+        .title("Автовыполнение")
+        .description("Квесты выполняются в фоне, по одному на аккаунт.")
+        .build();
+
+    let auto_row = adw::SwitchRow::builder()
+        .title("Выполнять автоматически")
+        .subtitle("После проверки токена запускать все доступные квесты")
+        .active(state.settings.borrow().auto_complete)
+        .build();
+    {
+        let settings = state.settings();
+        auto_row.connect_notify_local(Some("active"), move |row, _| {
+            let mut settings = settings.borrow_mut();
+            settings.auto_complete = row.is_active();
+            let _ = settings.save();
+        });
+    }
+    controls.add(&auto_row);
+
+    let claim_row = adw::SwitchRow::builder()
+        .title("Забирать награды")
+        .subtitle("Нажимать «Получить» сразу после выполнения")
+        .active(state.settings.borrow().claim_rewards)
+        .build();
+    {
+        let settings = state.settings();
+        claim_row.connect_notify_local(Some("active"), move |row, _| {
+            let mut settings = settings.borrow_mut();
+            settings.claim_rewards = row.is_active();
+            let _ = settings.save();
+        });
+    }
+    controls.add(&claim_row);
+
+    let support_row = adw::ActionRow::builder()
+        .title("Что выполняется")
+        .subtitle(
+            "Видео, игра на ПК и активности. Консольные задачи и Go Live \
+             требуют Xbox, PlayStation или зрителя и пропускаются.",
+        )
+        .build();
+    support_row.set_activatable(false);
+    support_row.set_subtitle_lines(0);
+    controls.add(&support_row);
+    quests_controls_parent.prepend(&controls);
 
     if let Some(page) = std::env::var_os("DQGTK_PAGE").and_then(|page| page.into_string().ok()) {
         state.stack.set_visible_child_name(&page);
@@ -212,11 +312,15 @@ fn build(app: &adw::Application) {
     state
         .refresh
         .set_tooltip_text(Some("Просканировать профили клиентов заново"));
-    for button in [&state.verify, &state.refresh] {
+    state.quests_run.set_tooltip_text(Some(
+        "Выполнить все доступные квесты на проверенных аккаунтах",
+    ));
+    for button in [&state.verify, &state.refresh, &state.quests_run] {
         button.add_css_class("flat");
     }
     header.pack_end(&state.verify);
     header.pack_end(&state.refresh);
+    header.pack_end(&state.quests_run);
 
     state.status_label.add_css_class("dim-label");
     state.status_label.set_xalign(0.0);
@@ -263,6 +367,13 @@ fn connect_controls(state: &Rc<State>, empty_button: &gtk::Button) {
         let state = state.clone();
         empty_button.connect_clicked(move |_| state.send(Command::Scan));
     }
+    let run = state.quests_run.clone();
+    {
+        let state = state.clone();
+        run.connect_clicked(move |_| {
+            state.start_quests(None, None, true);
+        });
+    }
 }
 
 fn spawn_worker(commands: Receiver<Command>, events: Sender<Event>) {
@@ -297,6 +408,16 @@ fn spawn_worker(commands: Receiver<Command>, events: Sender<Event>) {
                             break;
                         }
                     }
+                    Command::StartQuests(config) => {
+                        let events = events.clone();
+                        let _ = std::thread::Builder::new()
+                            .name("quest-engine".into())
+                            .spawn(move || {
+                                engine::run(*config, move |event| {
+                                    let _ = events.send(Event::Engine(event));
+                                });
+                            });
+                    }
                 }
             }
         })
@@ -312,35 +433,50 @@ fn pump(state: Rc<State>, events: Receiver<Event>) {
     });
 }
 
-fn save_snapshot(window: &adw::ApplicationWindow, path: &std::path::Path) {
+fn save_snapshot(window: &adw::ApplicationWindow, path: &std::path::Path) -> bool {
     let width = f64::from(window.width());
     let height = f64::from(window.height());
     if width <= 0.0 || height <= 0.0 {
         eprintln!("snapshot: window has no size");
-        return;
+        return false;
     }
 
     let paintable = gtk::WidgetPaintable::new(Some(window));
     let snapshot = gtk::Snapshot::new();
     paintable.snapshot(&snapshot, width, height);
     let Some(node) = snapshot.to_node() else {
-        eprintln!("snapshot: empty render node");
-        return;
+        return false;
     };
     let Some(native) = window.native() else {
-        eprintln!("snapshot: window is not realized");
-        return;
+        return false;
     };
 
     let Some(renderer) = native.renderer() else {
-        eprintln!("snapshot: no renderer");
-        return;
+        return false;
     };
     let texture = renderer.render_texture(&node, None);
     match texture.save_to_png(path) {
-        Ok(()) => eprintln!("snapshot: {}", path.display()),
-        Err(err) => eprintln!("snapshot failed: {err}"),
+        Ok(()) => {
+            eprintln!("snapshot: {}", path.display());
+            true
+        }
+        Err(err) => {
+            eprintln!("snapshot failed: {err}");
+            false
+        }
     }
+}
+
+fn schedule_snapshot(window: adw::ApplicationWindow, path: PathBuf, attempt: u32) {
+    glib::timeout_add_local_once(Duration::from_millis(300), move || {
+        if save_snapshot(&window, &path) || attempt >= 25 {
+            if let Some(app) = window.application() {
+                app.quit();
+            }
+            return;
+        }
+        schedule_snapshot(window, path, attempt + 1);
+    });
 }
 
 impl State {
@@ -370,6 +506,85 @@ impl State {
         self.set_busy(true);
         self.set_status(format!("Проверяю токены: 0 из {}", jobs.len()));
         self.send(Command::Verify(jobs));
+    }
+
+    /// Starts the quest engine for one account, or for every verified account.
+    /// Returns how many runs were actually started.
+    fn start_quests(
+        self: &Rc<Self>,
+        account_key: Option<String>,
+        only_quest: Option<String>,
+        focus: bool,
+    ) -> usize {
+        let keys: Vec<String> = match account_key {
+            Some(key) => vec![key],
+            None => self
+                .accounts
+                .borrow()
+                .iter()
+                .filter(|account| account.verification == Verification::Valid)
+                .map(|account| account.key.clone())
+                .collect(),
+        };
+
+        let mut started = 0usize;
+        for key in keys {
+            if self.runs.borrow().contains_key(&key) {
+                continue;
+            }
+            let Some((token, user_id, name)) = ({
+                let accounts = self.accounts.borrow();
+                accounts
+                    .iter()
+                    .find(|account| account.key == key)
+                    .filter(|account| account.verification == Verification::Valid)
+                    .map(|account| {
+                        (
+                            account.token.clone(),
+                            account.user_id,
+                            account.display_name(),
+                        )
+                    })
+            }) else {
+                continue;
+            };
+            let Some(user_id) = user_id else {
+                continue;
+            };
+
+            let stop = Arc::new(AtomicBool::new(false));
+            self.runs.borrow_mut().insert(key.clone(), stop.clone());
+            self.send(Command::StartQuests(Box::new(RunConfig {
+                account_key: key,
+                token,
+                user_id: user_id.to_string(),
+                display_name: name,
+                claim_rewards: self.settings.borrow().claim_rewards,
+                only_quest: only_quest.clone(),
+                stop,
+            })));
+            started += 1;
+        }
+
+        if started > 0 {
+            if focus {
+                self.stack.set_visible_child_name("quests");
+            }
+            self.set_status(format!("Квесты: запущено аккаунтов — {started}"));
+            self.update_spinner();
+            quests::render(self);
+        } else if focus {
+            self.set_status("Нет проверенных аккаунтов для выполнения квестов");
+        }
+        started
+    }
+
+    fn stop_quests(self: &Rc<Self>, key: &str) {
+        if let Some(flag) = self.runs.borrow().get(key) {
+            flag.store(true, Ordering::Relaxed);
+        }
+        self.set_status("Останавливаю выполнение квестов…");
+        quests::render(self);
     }
 
     fn handle(self: &Rc<Self>, event: Event) {
@@ -421,7 +636,7 @@ impl State {
                             ))
                         }
                         Err(error) => {
-                            account.verification = if matches!(error, VerifyError::Unauthorized) {
+                            account.verification = if matches!(error, ApiError::Unauthorized) {
                                 Verification::Invalid
                             } else {
                                 Verification::Error
@@ -453,6 +668,68 @@ impl State {
                 self.set_status(format!(
                     "Проверка завершена · действительных токенов: {valid}"
                 ));
+                let auto = self.settings.borrow().auto_complete;
+                let started = if auto {
+                    self.start_quests(None, None, false)
+                } else {
+                    0
+                };
+                if started == 0 {
+                    self.maybe_snapshot();
+                }
+            }
+            Event::Engine(EngineEvent::Snapshot {
+                account_key,
+                quests: list,
+            }) => {
+                let name = self
+                    .accounts
+                    .borrow()
+                    .iter()
+                    .find(|account| account.key == account_key)
+                    .map(|account| account.display_name())
+                    .unwrap_or_else(|| account_key.clone());
+                {
+                    let mut groups = self.quests.borrow_mut();
+                    if let Some(group) = groups.iter_mut().find(|group| group.key == account_key) {
+                        group.quests = list;
+                        group.name = name;
+                    } else {
+                        groups.push(quests::AccountQuests {
+                            key: account_key,
+                            name,
+                            quests: list,
+                        });
+                    }
+                }
+                quests::render(self);
+                self.maybe_snapshot();
+            }
+            Event::Engine(EngineEvent::Progress { account_key, quest }) => {
+                {
+                    let mut groups = self.quests.borrow_mut();
+                    if let Some(group) = groups.iter_mut().find(|group| group.key == account_key) {
+                        if let Some(existing) = group
+                            .quests
+                            .iter_mut()
+                            .find(|existing| existing.id == quest.id)
+                        {
+                            *existing = *quest;
+                        } else {
+                            group.quests.push(*quest);
+                        }
+                    }
+                }
+                quests::render(self);
+            }
+            Event::Engine(EngineEvent::Log(entry)) => {
+                self.append_log(&entry);
+            }
+            Event::Engine(EngineEvent::Finished { account_key }) => {
+                self.runs.borrow_mut().remove(&account_key);
+                self.update_spinner();
+                quests::render(self);
+                self.set_status("Квесты: проход завершён");
                 self.maybe_snapshot();
             }
         }
@@ -467,12 +744,7 @@ impl State {
         let Some(path) = self.snapshot_path.clone() else {
             return;
         };
-        glib::timeout_add_local_once(Duration::from_millis(450), move || {
-            save_snapshot(&window, &path);
-            if let Some(app) = window.application() {
-                app.quit();
-            }
-        });
+        schedule_snapshot(window, path, 0);
     }
 
     fn set_busy(&self, busy: bool) {
@@ -480,7 +752,22 @@ impl State {
         self.refresh.set_sensitive(!busy);
         self.verify
             .set_sensitive(!busy && !self.accounts.borrow().is_empty());
-        if busy {
+        self.quests_run.set_sensitive(
+            !busy
+                && self
+                    .accounts
+                    .borrow()
+                    .iter()
+                    .any(|account| account.verification == Verification::Valid),
+        );
+        self.update_spinner();
+    }
+
+    /// The spinner runs for the scan, for verification and while at least one
+    /// quest engine is still working.
+    fn update_spinner(&self) {
+        let active = self.busy.get() || !self.runs.borrow().is_empty();
+        if active {
             self.spinner.set_visible(true);
             self.spinner.start();
         } else {

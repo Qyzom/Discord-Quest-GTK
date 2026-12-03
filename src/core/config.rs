@@ -40,6 +40,10 @@ pub struct Settings {
     pub verify_on_start: bool,
     /// Show profile and LevelDB paths in the account rows.
     pub show_paths: bool,
+    /// Start the quest engine as soon as an account verifies.
+    pub auto_complete: bool,
+    /// Claim the reward right after Discord marks a quest complete.
+    pub claim_rewards: bool,
 }
 
 impl Default for Settings {
@@ -47,6 +51,8 @@ impl Default for Settings {
         Self {
             verify_on_start: true,
             show_paths: false,
+            auto_complete: true,
+            claim_rewards: true,
         }
     }
 }

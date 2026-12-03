@@ -10,7 +10,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use crate::core::api::DiscordApi;
-use crate::core::engine::{self, EngineEvent, QuestState, QuestView, RunConfig};
+use crate::core::engine::{self, EngineEvent, Pacing, QuestState, QuestView, RunConfig};
 use crate::core::quest::Strategy;
 use crate::core::token::{self, Account};
 
@@ -24,6 +24,13 @@ pub fn run_scan() -> ExitCode {
         .position(|arg| arg == "--only")
         .and_then(|index| args.get(index + 1))
         .cloned();
+    // Realistic pacing by default: random gaps between quests and drifting
+    // heartbeats. `--fast` restores the fixed cadence for testing.
+    let pacing = if args.iter().any(|arg| arg == "--fast") {
+        Pacing::FAST
+    } else {
+        Pacing::REALISTIC
+    };
     let report = token::scan_default();
     let mut out = io::stdout().lock();
 
@@ -97,7 +104,7 @@ pub fn run_scan() -> ExitCode {
         }
         if run_quests {
             drop(out);
-            run_account_quests(account, only.clone(), display_name);
+            run_account_quests(account, only.clone(), display_name, pacing);
             out = io::stdout().lock();
         }
     }
@@ -172,7 +179,12 @@ fn list_account_quests(out: &mut impl Write, account: &Account) {
     }
 }
 
-fn run_account_quests(account: &Account, only: Option<String>, display_name: Option<String>) {
+fn run_account_quests(
+    account: &Account,
+    only: Option<String>,
+    display_name: Option<String>,
+    pacing: Pacing,
+) {
     let Some(user_id) = account.user_id else {
         println!("      выполнение: нет user id");
         return;
@@ -190,6 +202,7 @@ fn run_account_quests(account: &Account, only: Option<String>, display_name: Opt
             display_name: display_name.unwrap_or_else(|| account.display_name()),
             claim_rewards: true,
             only_quest: only,
+            pacing,
             stop,
         },
         move |event| match event {

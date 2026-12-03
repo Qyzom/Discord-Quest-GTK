@@ -44,6 +44,9 @@ pub struct Settings {
     pub auto_complete: bool,
     /// Claim the reward right after Discord marks a quest complete.
     pub claim_rewards: bool,
+    /// Random gaps between quests and drifting heartbeats instead of a fixed
+    /// machine cadence.
+    pub realistic_pacing: bool,
 }
 
 impl Default for Settings {
@@ -53,6 +56,7 @@ impl Default for Settings {
             show_paths: false,
             auto_complete: true,
             claim_rewards: true,
+            realistic_pacing: true,
         }
     }
 }

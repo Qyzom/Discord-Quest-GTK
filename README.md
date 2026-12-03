@@ -54,6 +54,11 @@ What works today:
   stream key and the same `application_id` field the official client sends.
 - Auto-enrols, auto-claims, runs in the background, one quest at a time per
   account, and reports live progress in the GTK window.
+- **Realistic pacing**, on by default: a random 20–120 s wait before the first
+  quest, 45–240 s between quests, 26–38 s heartbeat drift, a shuffled quest
+  order and a 20–120 s pause before claiming. It is not an anti-detection
+  guarantee — nothing is — but a run no longer looks like a metronome.
+  `--fast` restores the fixed cadence.
 - If Discord challenges a reward claim with hCaptcha, the app says so instead of
   failing silently: the quest is marked complete and the reward is collected
   with one click in the Discord client. The app does not try to solve captchas.
@@ -95,7 +100,7 @@ progress bar, and that is what this build uses.
 4. **Enrolment:** `POST /quests/{id}/enroll` with the same body the client sends.
 5. **Completion:**
    - **Video quests:** `POST /quests/{id}/video-progress` every 7–9.5 seconds, advancing the timestamp by real elapsed time.
-   - **Desktop / activity quests:** `POST /quests/{id}/heartbeat` every 30 seconds with a `call:<dm>:<user_id>` stream key and the quest's `application_id`, then a terminal beat when Discord marks the quest complete.
+   - **Desktop / activity quests:** `POST /quests/{id}/heartbeat` every 26–38 seconds with a `call:<dm>:<user_id>` stream key and the quest's `application_id`, then a terminal beat when Discord marks the quest complete.
    - **Console / Go Live quests:** skipped with a visible reason.
 6. **Reward:** `POST /quests/{id}/claim-reward` immediately after completion, unless disabled in the UI.
 
@@ -150,6 +155,7 @@ cargo run -- --scan --verify         # also call GET /users/@me for each account
 cargo run -- --quests                # verify, fetch and print the quest feed
 cargo run -- --run-quests            # complete every supported quest
 cargo run -- --run-quests --only ID  # complete one quest by id
+cargo run -- --run-quests --fast     # same, with the fixed 30 s cadence
 ```
 
 ---

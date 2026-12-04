@@ -25,6 +25,10 @@ Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK
 
 **QQuests (Discord-Quest-GTK)** is a native Linux desktop and CLI application written in pure Rust (`gtk4` + `libadwaita`) to inspect, enroll in, and complete Discord Quests via Discord's REST API without downloading game binaries or running Electron wrappers.
 
+<div align="center">
+  <img src="assets/screenshots/quests.png" alt="QQuests Main Window" width="760" />
+</div>
+
 ---
 
 ## Features

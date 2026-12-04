@@ -187,6 +187,22 @@ impl DiscordApi {
             reqwest::header::CONTENT_TYPE,
             reqwest::header::HeaderValue::from_static("application/json"),
         );
+        headers.insert(
+            "X-Discord-Locale",
+            reqwest::header::HeaderValue::from_static("en-US"),
+        );
+        headers.insert(
+            "X-Discord-Timezone",
+            reqwest::header::HeaderValue::from_static("UTC"),
+        );
+        headers.insert(
+            reqwest::header::ORIGIN,
+            reqwest::header::HeaderValue::from_static("https://discord.com"),
+        );
+        headers.insert(
+            reqwest::header::REFERER,
+            reqwest::header::HeaderValue::from_static("https://discord.com/channels/@me"),
+        );
 
         let client = Client::builder()
             .timeout(TIMEOUT)

@@ -5,7 +5,7 @@
 # Discord-Quest-GTK
 
 **Native Linux Discord Quest manager and auto-completer.**  
-*Pure Rust • GTK4 + Libadwaita • REST quest engine • RU/EN i18n • Wayland & X11*
+*Pure Rust • GTK4 + Libadwaita • REST quest engine • 7 languages (EN/RU/UK/DE/ES/FR/ZH) • Wayland & X11*
 
 [![Version](https://img.shields.io/badge/Version-v0.1.0-0ea5e9.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -38,7 +38,7 @@
 ### Key Features
 
 - **Native GTK4 + Libadwaita UI:** Built with a dedicated design system (`src/ui/design.rs`), `AdwViewStack`, `AdwToastOverlay`, and `AdwStyleManager` (System / Light / Dark themes).
-- **Live RU / EN Localization:** Native internationalization (`src/core/i18n.rs`) with instant language switching in Settings without restarting.
+- **7-Language Live Localization:** Native internationalization (`src/core/i18n.rs`) supporting **English** (default), **Русский**, **Українська**, **Deutsch**, **Español**, **Français**, and **中文** with instant switching in Settings.
 - **Multi-Client Token Discovery:** Scans native (`~/.config`), Flatpak (`~/.var/app`), and Snap (`~/snap`) profiles for Discord Stable/PTB/Canary/Development, Vesktop, Equibop, Equicord, ArmCord, Legcord, WebCord, Dorion, GoofCord, and `*cord` forks.
 - **In-Memory Security:** Tokens are stored in `Zeroizing<String>` buffers, redacted from all logs and error messages, and never written to disk.
 - **Quest Support:**

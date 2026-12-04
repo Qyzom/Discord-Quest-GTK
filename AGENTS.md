@@ -39,7 +39,7 @@ Discord-Quest-GTK/
 │   │   ├── cli.rs                  # --scan / --quests / --run-quests / --help headless mode
 │   │   ├── config.rs               # XDG paths, settings.json, autostart .desktop sync
 │   │   ├── engine.rs               # autonomous quest loop, fetch_quests_snapshot, claim_quest
-│   │   ├── i18n.rs                 # Native EN/RU localization (Lang::En default)
+│   │   ├── i18n.rs                 # Native 7-language i18n (EN default, RU/UK/DE/ES/FR/ZH)
 │   │   ├── log.rs                  # Level/LogEntry + token redaction
 │   │   ├── quest.rs                # Quest/task models, strategy selection, RFC 3339
 │   │   └── token.rs                # LevelDB token discovery, client table, grouping
@@ -69,9 +69,9 @@ Planned but absent: `core/spoof.rs`, `core/cdp.rs`, `ui/spoofer.rs`, `packaging/
    - Snap: every `~/snap/<snap>/current/.config/<profile>`.
 2. `ClientKind::from_dir_name` knows Discord Stable/PTB/Canary/Development, Vesktop/Vencord, Equibop, Equicord, ArmCord, Legcord, WebCord, Dorion, GoofCord, Discord ScreenAudio, and falls back to a `*cord` / `discord*` heuristic so a new fork is found by name. `discord-quest-gtk` and non-Discord Chromium profiles are explicitly rejected.
 3. Inside a profile, `find_storages` walks at most five levels for `Local Storage/leveldb`, skipping Chromium caches (`Cache`, `GPUCache`, `Code Cache`, `IndexedDB`, `Session Storage`, …).
-4. Every `.ldb` / `.log` / `.sst` table is read (64 MiB cap) and searched twice: as UTF-8 and as a UTF-16LE ASCII view. UTF-16 needs suffix recovery because Chromium writes the `token` key directly in front of the value.
+4. Every `.ldb` / `.log` / `.sst` table is read (64 MiB cap) and searched as UTF-8 and as UTF-16LE (both even and odd byte alignments, since LevelDB records are not 2-byte aligned). UTF-16 needs suffix recovery because Chromium writes the `token` key directly in front of the value.
 5. A candidate is a token only if it is an `mfa.` token or a three-part token whose first segment base64url-decodes to a snowflake (`17–20` digits, `>= 1e16`). This is what keeps base64 noise out.
-6. Accounts are grouped by decoded user id; the same account in two clients becomes one `Account` with several `Source`s, and the newest file wins the token.
+6. Accounts are grouped by decoded user id; the same account in two clients becomes one `Account` with several `Source`s, and the newest file wins the primary token while older unique tokens for that `user_id` are retained in `fallback_tokens` and tried if the primary returns `401`.
 7. `v10`/`v11` values (Secret Service encrypted) are **detected and reported**, not decrypted: the UI says the value is encrypted. Do not claim keyring support until it exists.
 8. **Security Rule:** Tokens stay in memory (`Zeroizing<String>`, redacted `Debug`). `core::log::redact` scrubs token-shaped substrings from every log line and error message. No token fragments are shown in the UI — only its length.
 

@@ -17,10 +17,15 @@
 
 ---
 
-> [!WARNING]
-> **Disclaimer / Отказ от ответственности**  
-> This software is provided strictly for **educational and research purposes**. Automating Discord Quests violates Discord's Terms of Service and may result in account warnings, quest bans, or account suspension.  
-> **You use this tool entirely at your own risk.** The authors and contributors assume no responsibility or liability for any consequences, account actions, or damages resulting from its use.
+> [!CAUTION]
+> **Disclaimer & Enforcement Notice / Отказ от ответственности**  
+> This software is provided strictly for **educational and research purposes**. Automating Discord Quests violates Discord's Terms of Service. **You use this tool entirely at your own risk.** The authors and contributors assume no responsibility or liability for any account restrictions, strikes, or bans.
+>
+> - **Active Enforcement (since April 2026):** Discord actively detects and penalizes quest automation. Accounts have received system notifications, **10–15 day quest access suspensions** (`questAccessSuspendedUntil` / `"Inauthentic Quest Completion"`), and **Account Standing violations** (account-wide strikes). Enforcement is automated and unpredictable — some users are flagged within days, while others are not.
+> - **Suspension Handling:** When `questAccessSuspendedUntil` or `questEnrollmentBlockedUntil` is present in `GET /quests/@me`, **Discord-Quest-GTK** logs the restriction date instead of silently hammering the API.
+> - **Executable Fingerprints:** Discord's desktop client heartbeats can carry an `executable_fingerprint` attestation produced by a real running binary. External REST tools (and client-side spoofers without a real game process) do not produce this attestation.
+> - **Telemetry Blockers Do Not Hide Quests:** Blocking analytics/telemetry (e.g., `NoTrack` in client mods) only stops product telemetry events. Quest progress is credited through `/quests/{id}/heartbeat` and `/quests/{id}/video-progress` — the functional requests themselves.
+> - **Do Not Run on Accounts You Cannot Afford to Lose:** Realistic pacing (`20–120s` start delay, `45–240s` between quests, `26–38s` jittered heartbeats, `20–120s` pre-claim pause) removes obvious metronome patterns, **not** detection risk.
 
 ---
 

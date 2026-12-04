@@ -17,17 +17,17 @@ use crate::core::token::{self, Account};
 pub fn print_help() {
     println!(
         "Discord-Quest-GTK {}\n\n\
-         Использование:\n  \
-           discord-quest-gtk [ОПЦИИ]\n\n\
-         Опции:\n  \
-           --scan              Найти профили клиентов и токены локально\n  \
-           --verify            Проверить найденные токены через GET /users/@me\n  \
-           --quests            Показать доступные квесты для найденных аккаунтов\n  \
-           --run-quests        Выполнить доступные квесты в терминале\n  \
-           --only <QUEST_ID>   Выполнить только указанный квест\n  \
-           --fast              Фиксированный темп без случайных пауз\n  \
-           -h, --help          Показать эту справку\n  \
-           -V, --version       Показать версию",
+         Usage:\n  \
+           discord-quest-gtk [OPTIONS]\n\n\
+         Options:\n  \
+           --scan              Scan local client profiles and tokens\n  \
+           --verify            Verify discovered tokens via GET /users/@me\n  \
+           --quests            Show available quests for discovered accounts\n  \
+           --run-quests        Run available quests in the terminal\n  \
+           --only <QUEST_ID>   Run only the specified quest ID\n  \
+           --fast              Fixed cadence without random delays\n  \
+           -h, --help          Show this help message\n  \
+           -V, --version       Show version",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -54,24 +54,24 @@ pub fn run_scan() -> ExitCode {
 
     let _ = writeln!(
         out,
-        "Discord-Quest-GTK {} — локальный скан",
+        "Discord-Quest-GTK {} — local scan",
         env!("CARGO_PKG_VERSION")
     );
-    let _ = writeln!(out, "Проверено каталогов: {}", report.profiles_checked);
+    let _ = writeln!(out, "Profiles checked: {}", report.profiles_checked);
 
-    let _ = writeln!(out, "\nКлиенты:");
+    let _ = writeln!(out, "\nClients:");
     if report.clients.is_empty() {
-        let _ = writeln!(out, "  ничего не найдено");
+        let _ = writeln!(out, "  none found");
     }
     for client in &report.clients {
         let storage = client
             .storage
             .as_ref()
             .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "нет Local Storage".to_string());
+            .unwrap_or_else(|| "no Local Storage".to_string());
         let _ = writeln!(
             out,
-            "  {:<20} {:<8} токенов: {:<3} {}",
+            "  {:<20} {:<8} tokens: {:<3} {}",
             client.client.label(),
             client.install.label(),
             client.tokens,
@@ -79,15 +79,15 @@ pub fn run_scan() -> ExitCode {
         );
     }
 
-    let _ = writeln!(out, "\nАккаунты:");
+    let _ = writeln!(out, "\nAccounts:");
     if report.accounts.is_empty() {
-        let _ = writeln!(out, "  не найдено");
+        let _ = writeln!(out, "  none found");
     }
     for account in &report.accounts {
         let who = account
             .user_id
             .map(|id| id.to_string())
-            .unwrap_or_else(|| "неизвестный id".to_string());
+            .unwrap_or_else(|| "unknown id".to_string());
         let clients: Vec<&str> = account
             .sources
             .iter()
@@ -95,7 +95,7 @@ pub fn run_scan() -> ExitCode {
             .collect();
         let _ = writeln!(
             out,
-            "  • {who}  ({})  токен длиной {} символов",
+            "  • {who}  ({})  token length {} chars",
             clients.join(", "),
             account.token.length()
         );
@@ -105,14 +105,14 @@ pub fn run_scan() -> ExitCode {
                 Ok(identity) => {
                     let _ = writeln!(
                         out,
-                        "      проверен: {} ({})",
+                        "      verified: {} ({})",
                         identity.display_name(),
                         identity.username
                     );
                     display_name = Some(identity.display_name());
                 }
                 Err(err) => {
-                    let _ = writeln!(out, "      ошибка: {}", err.message());
+                    let _ = writeln!(out, "      error: {}", err.message());
                     continue;
                 }
             }
@@ -130,7 +130,7 @@ pub fn run_scan() -> ExitCode {
     if !verify && !list_quests && !run_quests {
         let _ = writeln!(
             out,
-            "\nТокены не показываются. Для проверки: --scan --verify"
+            "\nTokens are redacted. To verify: --scan --verify"
         );
     }
     let _ = out.flush();
@@ -141,21 +141,21 @@ fn list_account_quests(out: &mut impl Write, account: &Account) {
     let api = match DiscordApi::new(account.token.clone()) {
         Ok(api) => api,
         Err(error) => {
-            let _ = writeln!(out, "      квесты: {}", error.message());
+            let _ = writeln!(out, "      quests: {}", error.message());
             return;
         }
     };
     let feed = match api.fetch_quests() {
         Ok(feed) => feed,
         Err(error) => {
-            let _ = writeln!(out, "      квесты: {}", error.message());
+            let _ = writeln!(out, "      quests: {}", error.message());
             return;
         }
     };
 
     let _ = writeln!(
         out,
-        "      квестов: {} (недоступных аккаунту: {})",
+        "      quests: {} (unsupported: {})",
         feed.quests.len(),
         feed.excluded_quests.len()
     );
@@ -169,15 +169,15 @@ fn list_account_quests(out: &mut impl Write, account: &Account) {
         let status = quest.status();
         let value = quest.progress_value(&choice.name);
         let state = if status.is_some_and(|status| status.is_claimed()) {
-            "получено"
+            "claimed"
         } else if status.is_some_and(|status| status.is_completed()) {
-            "выполнен"
+            "completed"
         } else if quest.is_expired() {
-            "истёк"
+            "expired"
         } else if choice.strategy.is_supported() {
-            "доступен"
+            "available"
         } else {
-            "пропуск"
+            "skipped"
         };
         let detail = match choice.strategy {
             Strategy::Unsupported(reason) => format!(" — {reason}"),
@@ -204,7 +204,7 @@ fn run_account_quests(
     pacing: Pacing,
 ) {
     let Some(user_id) = account.user_id else {
-        println!("      выполнение: нет user id");
+        println!("      run: missing user id");
         return;
     };
     let stop = Arc::new(AtomicBool::new(false));
@@ -236,7 +236,7 @@ fn run_account_quests(
             EngineEvent::Snapshot { quests, .. } => report(&seen, quests),
             EngineEvent::Progress { quest, .. } => report(&seen, vec![*quest]),
             EngineEvent::Finished { .. } => {
-                println!("      проход по аккаунту завершён");
+                println!("      account pass finished");
                 let _ = io::stdout().flush();
             }
         },

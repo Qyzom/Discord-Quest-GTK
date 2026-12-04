@@ -82,20 +82,20 @@ impl ApiError {
 
     fn raw_message(&self) -> String {
         match self {
-            Self::Unauthorized => "токен больше не действителен (401)".to_string(),
+            Self::Unauthorized => "token is no longer valid (401)".to_string(),
             Self::RateLimited { retry_after } => {
-                format!("Discord ограничил частоту запросов (429, {retry_after:.0} с)")
+                format!("Discord rate limited requests (429, {retry_after:.0} s)")
             }
-            Self::Captcha => "Discord требует капчу — награду нужно забрать в клиенте".to_string(),
+            Self::Captcha => "Discord requires a CAPTCHA — claim this reward in the client".to_string(),
             Self::Http { status, message } => {
                 if message.is_empty() {
-                    format!("Discord ответил HTTP {status}")
+                    format!("Discord returned HTTP {status}")
                 } else {
-                    format!("Discord ответил HTTP {status}: {message}")
+                    format!("Discord returned HTTP {status}: {message}")
                 }
             }
-            Self::Network(detail) => format!("сеть недоступна: {detail}"),
-            Self::Malformed(detail) => format!("неожиданный ответ Discord: {detail}"),
+            Self::Network(detail) => format!("network unavailable: {detail}"),
+            Self::Malformed(detail) => format!("unexpected Discord response: {detail}"),
         }
     }
 
@@ -346,7 +346,7 @@ impl DiscordApi {
         }
 
         Err(ApiError::Malformed(
-            "нет ни личных сообщений, ни голосовых каналов для stream_key".into(),
+            "no DM or voice channels available for stream_key".into(),
         ))
     }
 

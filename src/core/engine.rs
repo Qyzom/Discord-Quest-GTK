@@ -50,11 +50,30 @@ const MAX_FAILURES: u32 = 5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pacing {
     pub realistic: bool,
+    pub heartbeat_min_s: u64,
+    pub heartbeat_max_s: u64,
+    pub between_min_s: u64,
+    pub between_max_s: u64,
+    pub warmup_max_s: u64,
 }
 
 impl Pacing {
-    pub const FAST: Self = Self { realistic: false };
-    pub const REALISTIC: Self = Self { realistic: true };
+    pub const FAST: Self = Self {
+        realistic: false,
+        heartbeat_min_s: 30,
+        heartbeat_max_s: 30,
+        between_min_s: 2,
+        between_max_s: 2,
+        warmup_max_s: 0,
+    };
+    pub const REALISTIC: Self = Self {
+        realistic: true,
+        heartbeat_min_s: HEARTBEAT_MIN_S,
+        heartbeat_max_s: HEARTBEAT_MAX_S,
+        between_min_s: BETWEEN_QUESTS_S.0,
+        between_max_s: BETWEEN_QUESTS_S.1,
+        warmup_max_s: WARMUP_S.1,
+    };
 
     fn first_gap(self) -> Duration {
         if self.realistic {
@@ -66,15 +85,18 @@ impl Pacing {
 
     fn between_quests(self) -> Duration {
         if self.realistic {
-            rand_secs(BETWEEN_QUESTS_S.0, BETWEEN_QUESTS_S.1)
+            let min = self.between_min_s;
+            let max = self.between_max_s.max(min);
+            rand_secs(min, max)
         } else {
             Duration::from_secs(2)
         }
     }
 
     fn warmup(self) -> Duration {
-        if self.realistic {
-            rand_secs(WARMUP_S.0, WARMUP_S.1)
+        if self.realistic && self.warmup_max_s > 0 {
+            let min = WARMUP_S.0.min(self.warmup_max_s);
+            rand_secs(min, self.warmup_max_s)
         } else {
             Duration::ZERO
         }
@@ -82,7 +104,9 @@ impl Pacing {
 
     fn heartbeat(self) -> Duration {
         if self.realistic {
-            rand_secs(HEARTBEAT_MIN_S, HEARTBEAT_MAX_S)
+            let min = self.heartbeat_min_s.max(5);
+            let max = self.heartbeat_max_s.max(min);
+            rand_secs(min, max)
         } else {
             HEARTBEAT
         }
@@ -209,6 +233,10 @@ pub struct RunConfig {
     pub user_id: String,
     pub display_name: String,
     pub claim_rewards: bool,
+    pub respect_suspension: bool,
+    pub run_desktop: bool,
+    pub run_video: bool,
+    pub run_activity: bool,
     /// `Some(id)` runs a single quest, `None` runs the whole feed.
     pub only_quest: Option<String>,
     /// Realistic gaps and drifting heartbeats, or the fixed fast cadence.
@@ -329,17 +357,21 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
 
     if let Some(until) = feed.quest_access_suspended_until.as_deref() {
         emit(EngineEvent::Log(LogEntry::warn(format!(
-            "{who}: quest access suspended by Discord until {until} — stopping"
+            "{who}: quest access suspended by Discord until {until}"
         ))));
-        emit(EngineEvent::Finished { account_key });
-        return;
+        if config.respect_suspension {
+            emit(EngineEvent::Finished { account_key });
+            return;
+        }
     }
     if let Some(until) = feed.quest_enrollment_blocked_until.as_deref() {
         emit(EngineEvent::Log(LogEntry::warn(format!(
-            "{who}: quest enrollment blocked until {until} — stopping"
+            "{who}: quest enrollment blocked until {until}"
         ))));
-        emit(EngineEvent::Finished { account_key });
-        return;
+        if config.respect_suspension {
+            emit(EngineEvent::Finished { account_key });
+            return;
+        }
     }
 
     let mut jobs = build_jobs(&feed.quests, config.only_quest.as_deref());
@@ -380,6 +412,15 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
             break;
         }
         if !job_should_run(&jobs[index]) {
+            continue;
+        }
+        let strategy_allowed = match jobs[index].choice.as_ref().map(|c| c.strategy) {
+            Some(Strategy::Video) => config.run_video,
+            Some(Strategy::Desktop | Strategy::Stream) => config.run_desktop,
+            Some(Strategy::Activity) => config.run_activity,
+            _ => true,
+        };
+        if !strategy_allowed && !jobs[index].view.completed {
             continue;
         }
 

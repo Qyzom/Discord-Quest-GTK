@@ -362,17 +362,22 @@ fn build(app: &adw::Application) {
     let status_bar = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(design::SPACE_XS)
-        .margin_start(design::SPACE_MD)
-        .margin_end(design::SPACE_MD)
+        .margin_start(design::SPACE_SM)
+        .margin_end(design::SPACE_SM)
         .margin_top(8)
         .margin_bottom(8)
         .build();
     status_bar.append(&state.spinner);
     status_bar.append(&state.status_label);
 
+    let status_clamp = adw::Clamp::new();
+    status_clamp.set_maximum_size(design::CLAMP_WIDTH);
+    status_clamp.set_tightening_threshold(520);
+    status_clamp.set_child(Some(&status_bar));
+
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
-    toolbar.add_bottom_bar(&status_bar);
+    toolbar.add_bottom_bar(&status_clamp);
     toolbar.set_content(Some(&toast_overlay));
     window.set_content(Some(&toolbar));
 
@@ -399,7 +404,33 @@ fn build(app: &adw::Application) {
     }
 
     pump(state.clone(), event_rx);
+    start_autopoll(state.clone());
     glib::idle_add_local_once(move || state.send(Command::Scan));
+}
+
+fn start_autopoll(state: Rc<State>) {
+    let elapsed_mins = Rc::new(Cell::new(0u32));
+    glib::timeout_add_local(Duration::from_secs(60), move || {
+        let interval = state.settings.borrow().auto_poll_minutes;
+        if interval == 0 {
+            elapsed_mins.set(0);
+            return glib::ControlFlow::Continue;
+        }
+        let next = elapsed_mins.get().saturating_add(1);
+        if next >= interval {
+            elapsed_mins.set(0);
+            if !state.busy.get() && state.runs.borrow().is_empty() {
+                if state.settings.borrow().auto_complete {
+                    state.start_quests(None, None, false);
+                } else {
+                    state.fetch_quests(None);
+                }
+            }
+        } else {
+            elapsed_mins.set(next);
+        }
+        glib::ControlFlow::Continue
+    });
 }
 
 fn build_quests_controls(state: &Rc<State>) {
@@ -847,18 +878,31 @@ impl State {
 
             let stop = Arc::new(AtomicBool::new(false));
             self.runs.borrow_mut().insert(key.clone(), stop.clone());
+            let s = self.settings.borrow();
+            let pacing = if s.realistic_pacing {
+                Pacing {
+                    realistic: true,
+                    heartbeat_min_s: s.heartbeat_min_s,
+                    heartbeat_max_s: s.heartbeat_max_s,
+                    between_min_s: s.between_min_s,
+                    between_max_s: s.between_max_s,
+                    warmup_max_s: s.warmup_max_s,
+                }
+            } else {
+                Pacing::FAST
+            };
             self.send(Command::StartQuests(Box::new(RunConfig {
                 account_key: key,
                 token,
                 user_id: user_id.to_string(),
                 display_name: name,
-                claim_rewards: self.settings.borrow().claim_rewards,
+                claim_rewards: s.claim_rewards,
+                respect_suspension: s.respect_suspension,
+                run_desktop: s.run_desktop,
+                run_video: s.run_video,
+                run_activity: s.run_activity,
                 only_quest: only_quest.clone(),
-                pacing: if self.settings.borrow().realistic_pacing {
-                    Pacing::REALISTIC
-                } else {
-                    Pacing::FAST
-                },
+                pacing,
                 stop,
             })));
             started += 1;

@@ -90,6 +90,18 @@ pub struct Settings {
     pub respect_suspension: bool,
     /// Maximum number of log lines kept in the Log view.
     pub log_limit: usize,
+    /// Enabled quest strategies.
+    pub run_desktop: bool,
+    pub run_video: bool,
+    pub run_activity: bool,
+    /// Numeric anti-fraud timing windows (seconds).
+    pub heartbeat_min_s: u64,
+    pub heartbeat_max_s: u64,
+    pub between_min_s: u64,
+    pub between_max_s: u64,
+    pub warmup_max_s: u64,
+    /// Background auto-poll interval in minutes (0 = disabled).
+    pub auto_poll_minutes: u32,
 }
 
 impl Default for Settings {
@@ -107,6 +119,15 @@ impl Default for Settings {
             autostart: false,
             respect_suspension: true,
             log_limit: 250,
+            run_desktop: true,
+            run_video: true,
+            run_activity: true,
+            heartbeat_min_s: 26,
+            heartbeat_max_s: 38,
+            between_min_s: 45,
+            between_max_s: 240,
+            warmup_max_s: 30,
+            auto_poll_minutes: 0,
         }
     }
 }

@@ -1022,3 +1022,47 @@ pub fn toast_scan_started(lang: Lang) -> &'static str {
 pub fn toast_up_to_date(lang: Lang) -> &'static str {
     t(lang, "You are on the latest version", "Установлена актуальная версия", "Встановлено актуальну версію", "Du nutzt die neueste Version", "Tienes la última versión", "Vous utilisez la dernière version", "已是最新版本")
 }
+
+pub fn settings_quest_types_title(lang: Lang) -> &'static str {
+    t(lang, "Quest Types", "Типы квестов", "Типи квестів", "Quest-Typen", "Tipos de misiones", "Types de quêtes", "任务类型")
+}
+
+pub fn settings_type_desktop(lang: Lang) -> &'static str {
+    t(lang, "Desktop games (PLAY_ON_DESKTOP)", "Игры на ПК (PLAY_ON_DESKTOP)", "Ігри на ПК (PLAY_ON_DESKTOP)", "Desktop-Spiele (PLAY_ON_DESKTOP)", "Juegos de PC (PLAY_ON_DESKTOP)", "Jeux PC (PLAY_ON_DESKTOP)", "桌面游戏 (PLAY_ON_DESKTOP)")
+}
+
+pub fn settings_type_video(lang: Lang) -> &'static str {
+    t(lang, "Videos (WATCH_VIDEO)", "Видео (WATCH_VIDEO)", "Відео (WATCH_VIDEO)", "Videos (WATCH_VIDEO)", "Vídeos (WATCH_VIDEO)", "Vidéos (WATCH_VIDEO)", "视频 (WATCH_VIDEO)")
+}
+
+pub fn settings_type_activity(lang: Lang) -> &'static str {
+    t(lang, "Activities (PLAY_ACTIVITY)", "Активности (PLAY_ACTIVITY)", "Активності (PLAY_ACTIVITY)", "Aktivitäten (PLAY_ACTIVITY)", "Actividades (PLAY_ACTIVITY)", "Activités (PLAY_ACTIVITY)", "活动 (PLAY_ACTIVITY)")
+}
+
+pub fn settings_autopoll_title(lang: Lang) -> &'static str {
+    t(lang, "Auto-poll new quests", "Автопроверка новых квестов", "Автоперевірка нових квестів", "Neue Quests automatisch prüfen", "Buscar nuevas misiones", "Vérifier les nouvelles quêtes", "自动检查新任务")
+}
+
+pub fn settings_autopoll_off(lang: Lang) -> &'static str {
+    t(lang, "Off", "Выкл", "Вимк", "Aus", "Desactivado", "Désactivé", "关闭")
+}
+
+pub fn settings_hb_min(lang: Lang) -> &'static str {
+    t(lang, "Heartbeat min (sec)", "Heartbeat мин (сек)", "Heartbeat мін (сек)", "Heartbeat Min (Sek)", "Heartbeat mín (seg)", "Heartbeat min (s)", "心跳最小间隔（秒）")
+}
+
+pub fn settings_hb_max(lang: Lang) -> &'static str {
+    t(lang, "Heartbeat max (sec)", "Heartbeat макс (сек)", "Heartbeat макс (сек)", "Heartbeat Max (Sek)", "Heartbeat máx (seg)", "Heartbeat max (s)", "心跳最大间隔（秒）")
+}
+
+pub fn settings_gap_min(lang: Lang) -> &'static str {
+    t(lang, "Delay between quests min (sec)", "Пауза между квестами мин (сек)", "Пауза між квестами мін (сек)", "Pause zwischen Quests Min (Sek)", "Pausa entre misiones mín (seg)", "Pause entre quêtes min (s)", "任务间最小延迟（秒）")
+}
+
+pub fn settings_gap_max(lang: Lang) -> &'static str {
+    t(lang, "Delay between quests max (sec)", "Пауза между квестами макс (сек)", "Пауза між квестами макс (сек)", "Pause zwischen Quests Max (Sek)", "Pausa entre misiones máx (seg)", "Pause entre quêtes max (s)", "任务间最大延迟（秒）")
+}
+
+pub fn settings_warmup_max(lang: Lang) -> &'static str {
+    t(lang, "Warm-up delay max (sec)", "Задержка перед стартом макс (сек)", "Затримка перед стартом макс (сек)", "Aufwärmzeit Max (Sek)", "Retraso inicial máx (seg)", "Délai initial max (s)", "启动前最大预热延迟（秒）")
+}

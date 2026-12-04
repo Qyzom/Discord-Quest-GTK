@@ -128,11 +128,10 @@ pub struct State {
     empty: adw::StatusPage,
     empty_button: gtk::Button,
     settings_host: gtk::Box,
-    quests_run: gtk::Button,
+    tab_buttons: [gtk::ToggleButton; 4],
     spinner: gtk::Spinner,
     status_label: gtk::Label,
     refresh: gtk::Button,
-    verify: gtk::Button,
     log_panel: log::LogPanel,
     settings: Rc<RefCell<Settings>>,
     accounts: RefCell<Vec<Account>>,
@@ -244,6 +243,11 @@ fn build(app: &adw::Application) {
     let toast_overlay = adw::ToastOverlay::new();
     toast_overlay.set_child(Some(&stack));
 
+    let tab_quests_btn = gtk::ToggleButton::with_label(i18n::tab_quests(lang));
+    let tab_accounts_btn = gtk::ToggleButton::with_label(i18n::tab_accounts(lang));
+    let tab_log_btn = gtk::ToggleButton::with_label(i18n::tab_log(lang));
+    let tab_settings_btn = gtk::ToggleButton::with_label(i18n::tab_settings(lang));
+
     // --- state -------------------------------------------------------------
     let state = Rc::new(State {
         window: window.clone(),
@@ -262,11 +266,15 @@ fn build(app: &adw::Application) {
         empty,
         empty_button: empty_button.clone(),
         settings_host,
-        quests_run: gtk::Button::from_icon_name("media-playback-start-symbolic"),
+        tab_buttons: [
+            tab_quests_btn.clone(),
+            tab_accounts_btn.clone(),
+            tab_log_btn.clone(),
+            tab_settings_btn.clone(),
+        ],
         spinner: gtk::Spinner::new(),
         status_label: gtk::Label::new(Some(i18n::status_ready(lang))),
         refresh: gtk::Button::from_icon_name("view-refresh-symbolic"),
-        verify: gtk::Button::from_icon_name("object-select-symbolic"),
         log_panel,
         settings: Rc::new(RefCell::new(settings)),
         accounts: RefCell::new(Vec::new()),
@@ -293,29 +301,54 @@ fn build(app: &adw::Application) {
     }
 
     // --- shell -------------------------------------------------------------
-    let switcher = adw::ViewSwitcher::builder()
-        .policy(adw::ViewSwitcherPolicy::Wide)
-        .stack(&state.stack)
+    // Text-only tab bar (AdwViewSwitcher always renders a missing-icon box
+    // when icon-name is unset, so we use linked ToggleButtons bound to stack).
+    let tab_bar = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(4)
         .build();
+
+    tab_accounts_btn.set_group(Some(&tab_quests_btn));
+    tab_log_btn.set_group(Some(&tab_quests_btn));
+    tab_settings_btn.set_group(Some(&tab_quests_btn));
+    tab_quests_btn.set_active(true);
+
+    for (btn, name) in [
+        (&tab_quests_btn, "quests"),
+        (&tab_accounts_btn, "accounts"),
+        (&tab_log_btn, "log"),
+        (&tab_settings_btn, "settings"),
+    ] {
+        btn.add_css_class("flat");
+        tab_bar.append(btn);
+        let stack_ref = state.stack.clone();
+        let page_name = name.to_string();
+        btn.connect_toggled(move |b| {
+            if b.is_active() {
+                stack_ref.set_visible_child_name(&page_name);
+            }
+        });
+    }
+
+    if let Some(page) = std::env::var_os("DQGTK_PAGE").and_then(|page| page.into_string().ok()) {
+        match page.as_str() {
+            "accounts" => tab_accounts_btn.set_active(true),
+            "log" => tab_log_btn.set_active(true),
+            "settings" => tab_settings_btn.set_active(true),
+            _ => tab_quests_btn.set_active(true),
+        }
+    }
 
     let header = adw::HeaderBar::new();
     let brand = gtk::Label::new(Some("QQests"));
     brand.add_css_class("heading");
     brand.set_margin_start(design::SPACE_XS);
     header.pack_start(&brand);
-    header.set_title_widget(Some(&switcher));
+    header.set_title_widget(Some(&tab_bar));
 
-    state.verify.set_tooltip_text(Some(i18n::tooltip_verify(lang)));
     state.refresh.set_tooltip_text(Some(i18n::tooltip_rescan(lang)));
-    state
-        .quests_run
-        .set_tooltip_text(Some(i18n::tooltip_run_all(lang)));
-    for button in [&state.verify, &state.refresh, &state.quests_run] {
-        button.add_css_class("flat");
-    }
-    header.pack_end(&state.verify);
+    state.refresh.add_css_class("flat");
     header.pack_end(&state.refresh);
-    header.pack_end(&state.quests_run);
 
     state.status_label.add_css_class("dim-label");
     state.status_label.add_css_class("caption");
@@ -463,12 +496,10 @@ fn connect_controls(
     let refresh = state.refresh.clone();
     {
         let state = state.clone();
-        refresh.connect_clicked(move |_| state.send(Command::Scan));
-    }
-    let verify = state.verify.clone();
-    {
-        let state = state.clone();
-        verify.connect_clicked(move |_| state.send_verify(None));
+        refresh.connect_clicked(move |_| {
+            state.show_toast(i18n::toast_scan_started(state.lang()));
+            state.send(Command::Scan);
+        });
     }
     let empty_button = empty_button.clone();
     {
@@ -479,17 +510,6 @@ fn connect_controls(
     {
         let state = state.clone();
         quests_load.connect_clicked(move |_| state.fetch_quests(None));
-    }
-    let run = state.quests_run.clone();
-    {
-        let state = state.clone();
-        run.connect_clicked(move |_| {
-            if state.runs.borrow().is_empty() {
-                state.start_quests(None, None, true);
-            } else {
-                state.stop_all_quests();
-            }
-        });
     }
 }
 
@@ -665,6 +685,10 @@ impl State {
     pub(crate) fn apply_language(self: &Rc<Self>) {
         let lang = self.lang();
         self.window.set_title(Some(i18n::app_title(lang)));
+        self.tab_buttons[0].set_label(i18n::tab_quests(lang));
+        self.tab_buttons[1].set_label(i18n::tab_accounts(lang));
+        self.tab_buttons[2].set_label(i18n::tab_log(lang));
+        self.tab_buttons[3].set_label(i18n::tab_settings(lang));
         self.quests_page_tab.set_title(Some(i18n::tab_quests(lang)));
         self.accounts_page_tab
             .set_title(Some(i18n::tab_accounts(lang)));
@@ -683,9 +707,7 @@ impl State {
             .set_description(Some(i18n::accounts_empty_desc(lang)));
         self.empty_button.set_label(i18n::btn_rescan(lang));
 
-        self.verify.set_tooltip_text(Some(i18n::tooltip_verify(lang)));
         self.refresh.set_tooltip_text(Some(i18n::tooltip_rescan(lang)));
-        self.update_run_button();
         self.log_panel.apply_lang(lang);
         self.set_status(i18n::status_ready(lang));
 
@@ -833,7 +855,6 @@ impl State {
                 self.stack.set_visible_child_name("quests");
             }
             self.set_status(i18n::status_running_accounts(lang, started));
-            self.update_run_button();
             self.update_spinner();
             quests::render(self);
         } else if focus {
@@ -849,16 +870,6 @@ impl State {
             flag.store(true, Ordering::Relaxed);
         }
         self.set_status(i18n::status_stopping(self.lang()));
-        self.update_run_button();
-        quests::render(self);
-    }
-
-    fn stop_all_quests(self: &Rc<Self>) {
-        for flag in self.runs.borrow().values() {
-            flag.store(true, Ordering::Relaxed);
-        }
-        self.set_status(i18n::status_stopping(self.lang()));
-        self.update_run_button();
         quests::render(self);
     }
 
@@ -1054,7 +1065,6 @@ impl State {
             Event::Engine(EngineEvent::Finished { account_key }) => {
                 self.runs.borrow_mut().remove(&account_key);
                 self.update_spinner();
-                self.update_run_button();
                 quests::render(self);
                 let remaining = self.runs.borrow().len();
                 if remaining == 0 {
@@ -1112,34 +1122,7 @@ impl State {
     fn set_busy(&self, busy: bool) {
         self.busy.set(busy);
         self.refresh.set_sensitive(!busy);
-        self.verify
-            .set_sensitive(!busy && !self.accounts.borrow().is_empty());
-        self.update_run_button();
         self.update_spinner();
-    }
-
-    fn update_run_button(&self) {
-        let lang = self.lang();
-        let running = !self.runs.borrow().is_empty();
-        if running {
-            self.quests_run.set_icon_name("media-playback-stop-symbolic");
-            self.quests_run
-                .set_tooltip_text(Some(i18n::tooltip_stop_all(lang)));
-            self.quests_run.set_sensitive(true);
-        } else {
-            self.quests_run
-                .set_icon_name("media-playback-start-symbolic");
-            self.quests_run
-                .set_tooltip_text(Some(i18n::tooltip_run_all(lang)));
-            self.quests_run.set_sensitive(
-                !self.busy.get()
-                    && self
-                        .accounts
-                        .borrow()
-                        .iter()
-                        .any(|account| account.verification == Verification::Valid),
-            );
-        }
     }
 
     fn update_spinner(&self) {

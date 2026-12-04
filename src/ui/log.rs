@@ -41,7 +41,6 @@ impl LogPanel {
         limit_dropdown.set_tooltip_text(Some(i18n::log_limit_label(lang)));
 
         let clear_button = gtk::Button::with_label(i18n::btn_clear_log(lang));
-        clear_button.add_css_class("flat");
         clear_button.set_valign(gtk::Align::Center);
 
         let header_actions = gtk::Box::builder()

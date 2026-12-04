@@ -624,13 +624,13 @@ pub fn accounts_group_title(lang: Lang) -> &'static str {
 pub fn accounts_group_desc(lang: Lang) -> &'static str {
     t(
         lang,
-        "One card per account. Tokens stay in memory only and are never written to disk.",
-        "Одна карточка на аккаунт. Токен читается с диска в память и не сохраняется.",
-        "Одна картка на акаунт. Токен зберігається лише в пам'яті.",
-        "Eine Karte pro Konto. Token bleiben nur im Arbeitsspeicher.",
-        "Una tarjeta por cuenta. Los tokens permanecen solo en memoria.",
-        "Une carte par compte. Les jetons restent uniquement en mémoire.",
-        "每个账号一张卡片。令牌仅保存在内存中，不会写入磁盘。",
+        "One card per account (tokens stay in memory). If a switched account shows invalid, open it once in your client and click Refresh.",
+        "Одна карточка на аккаунт (токены только в памяти). Если переключённый аккаунт недействителен — зайдите на него в клиенте и нажмите «Обновить».",
+        "Одна картка на акаунт (токени лише в пам'яті). Якщо перемкнутий акаунт недійсний — відкрийте його в клієнті та оновіть.",
+        "Eine Karte pro Konto (Token nur im Speicher). Bei ungültigem Wechselkonto kurz im Client öffnen und aktualisieren.",
+        "Una tarjeta por cuenta (solo en memoria). Si una cuenta cambiada sale inválida, ábrela en el cliente y actualiza.",
+        "Une carte par compte (en mémoire uniquement). Si un compte basculé est invalide, ouvrez-le dans le client et actualisez.",
+        "每个账号一张卡片（令牌仅存内存）。若切换的账号显示无效，请在客户端中切过去一次再点刷新。",
     )
 }
 

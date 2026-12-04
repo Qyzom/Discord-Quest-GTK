@@ -172,8 +172,17 @@ fn build_row(
         i18n::state_label(lang, quest.state),
         state_tone(quest.state),
     );
+    if quest.state == QuestState::Claimed {
+        badge.add_css_class("heading");
+        badge.add_css_class("dim-label");
+        badge.add_css_class("card");
+        badge.set_margin_top(2);
+        badge.set_margin_bottom(2);
+    } else if quest.state == QuestState::Completed {
+        badge.add_css_class("heading");
+    }
     badge.set_width_chars(10);
-    badge.set_xalign(1.0);
+    badge.set_xalign(0.5);
 
     // Fixed-width action slot so every progress bar aligns vertically regardless
     // of whether the row has a Run/Claim button or not.
@@ -264,7 +273,7 @@ fn state_tone(state: QuestState) -> Tone {
         QuestState::Available => Tone::Neutral,
         QuestState::Running => Tone::Accent,
         QuestState::Completed => Tone::Accent,
-        QuestState::Claimed => Tone::Success,
+        QuestState::Claimed => Tone::Neutral,
         QuestState::Expired => Tone::Neutral,
         QuestState::Skipped => Tone::Warning,
         QuestState::Failed => Tone::Error,

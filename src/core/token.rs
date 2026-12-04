@@ -307,7 +307,7 @@ pub fn scan(home: &Path, config_home: &Path) -> ScanReport {
     let mut log = Vec::new();
     let roots = collect_roots(home, config_home);
     log.push(LogEntry::info(format!(
-        "Каталогов клиентов к проверке: {}",
+        "Client directories to check: {}",
         roots.len()
     )));
 
@@ -339,13 +339,13 @@ pub fn scan(home: &Path, config_home: &Path) -> ScanReport {
             continue;
         }
 
-        let mut root_tokens = 0usize;
+        let mut unique_tokens: HashSet<String> = HashSet::new();
         let mut root_encrypted = false;
         for storage in &storages {
             let outcome = scan_storage(storage, &mut log);
-            root_tokens += outcome.tokens.len();
             root_encrypted |= outcome.encrypted_hint;
             for (raw, modified) in outcome.tokens {
+                unique_tokens.insert(raw.clone());
                 found.push(Found {
                     token: SecretToken::new(raw),
                     source: Source {
@@ -358,6 +358,7 @@ pub fn scan(home: &Path, config_home: &Path) -> ScanReport {
                 });
             }
         }
+        let root_tokens = unique_tokens.len();
 
         log.push(LogEntry::new(
             if root_tokens > 0 {
@@ -366,12 +367,12 @@ pub fn scan(home: &Path, config_home: &Path) -> ScanReport {
                 Level::Warn
             },
             format!(
-                "{} ({}): токенов найдено — {}{}",
+                "{} ({}): {} unique tokens found{}",
                 root.client.label(),
                 root.install.label(),
                 root_tokens,
                 if root_encrypted && root_tokens == 0 {
-                    ", ключ token есть, значение зашифровано"
+                    ", encrypted token detected (Secret Service)"
                 } else {
                     ""
                 }
@@ -404,7 +405,7 @@ pub fn scan(home: &Path, config_home: &Path) -> ScanReport {
             .map(|source| source.client.label())
             .collect();
         log.push(LogEntry::success(format!(
-            "Аккаунт {} — {}",
+            "Account {} — {}",
             account
                 .user_id
                 .map(|id| id.to_string())
@@ -413,7 +414,7 @@ pub fn scan(home: &Path, config_home: &Path) -> ScanReport {
         )));
     }
     log.push(LogEntry::success(format!(
-        "Итого аккаунтов: {} · клиентов с сессией: {}",
+        "Total accounts: {} · active clients: {}",
         accounts.len(),
         clients.iter().filter(|client| client.tokens > 0).count()
     )));

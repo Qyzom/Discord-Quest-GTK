@@ -1,9 +1,6 @@
-//! Diagnostic log panel.
-//!
-//! Every line is already redacted by [`crate::core::log::LogEntry`]. Lines are
-//! capped at [`MAX_LINES`] and presented inside a standard Adwaita `boxed-list`.
+//! Diagnostic log panel with bounded internal scrolling and configurable line limit.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -12,34 +9,66 @@ use crate::core::i18n::{self, Lang};
 use crate::core::log::{Level, LogEntry};
 use crate::ui::design::{self, Tone};
 
-const MAX_LINES: usize = 400;
+const LIMIT_OPTIONS: [usize; 3] = [100, 250, 500];
 
 pub struct LogPanel {
     pub container: gtk::ScrolledWindow,
+    inner_scroll: gtk::ScrolledWindow,
     list: gtk::ListBox,
     empty: adw::StatusPage,
     clear_button: gtk::Button,
+    limit_dropdown: gtk::DropDown,
     header_group: adw::PreferencesGroup,
     lines: Rc<RefCell<usize>>,
+    max_lines: Rc<Cell<usize>>,
 }
 
 impl LogPanel {
-    pub fn new(lang: Lang) -> Self {
-        let (scroll, content) = design::page_container();
+    pub fn new(lang: Lang, initial_limit: usize) -> Self {
+        let (outer_scroll, content) = design::page_container();
+
+        let max_lines = Rc::new(Cell::new(initial_limit.max(50)));
+        let lines = Rc::new(RefCell::new(0usize));
+
+        let limit_model = gtk::StringList::new(&["100", "250", "500"]);
+        let limit_idx = LIMIT_OPTIONS
+            .iter()
+            .position(|&v| v == initial_limit)
+            .unwrap_or(1) as u32;
+        let limit_dropdown = gtk::DropDown::new(Some(limit_model), gtk::Expression::NONE);
+        limit_dropdown.set_selected(limit_idx);
+        limit_dropdown.set_valign(gtk::Align::Center);
+        limit_dropdown.set_tooltip_text(Some(i18n::log_limit_label(lang)));
 
         let clear_button = gtk::Button::with_label(i18n::btn_clear_log(lang));
         clear_button.add_css_class("flat");
         clear_button.set_valign(gtk::Align::Center);
 
+        let header_actions = gtk::Box::builder()
+            .orientation(gtk::Orientation::Horizontal)
+            .spacing(design::SPACE_XS)
+            .valign(gtk::Align::Center)
+            .build();
+        header_actions.append(&limit_dropdown);
+        header_actions.append(&clear_button);
+
         let header_group = adw::PreferencesGroup::builder()
             .title(i18n::tab_log(lang))
             .build();
-        header_group.set_header_suffix(Some(&clear_button));
+        header_group.set_header_suffix(Some(&header_actions));
 
         let list = gtk::ListBox::new();
         list.set_selection_mode(gtk::SelectionMode::None);
         list.add_css_class("boxed-list");
-        header_group.add(&list);
+
+        let inner_scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vscrollbar_policy(gtk::PolicyType::Automatic)
+            .min_content_height(420)
+            .vexpand(true)
+            .child(&list)
+            .build();
+        header_group.add(&inner_scroll);
 
         let empty = adw::StatusPage::builder()
             .icon_name("text-x-generic-symbolic")
@@ -51,7 +80,6 @@ impl LogPanel {
         content.append(&header_group);
         header_group.set_visible(false);
 
-        let lines = Rc::new(RefCell::new(0usize));
         {
             let list = list.clone();
             let empty = empty.clone();
@@ -67,19 +95,38 @@ impl LogPanel {
             });
         }
 
+        {
+            let max_lines = max_lines.clone();
+            let list = list.clone();
+            let lines = lines.clone();
+            limit_dropdown.connect_selected_notify(move |dd| {
+                let limit = LIMIT_OPTIONS
+                    .get(dd.selected() as usize)
+                    .copied()
+                    .unwrap_or(250);
+                max_lines.set(limit);
+                trim_list(&list, &lines, limit);
+            });
+        }
+
         Self {
-            container: scroll,
+            container: outer_scroll,
+            inner_scroll,
             list,
             empty,
             clear_button,
+            limit_dropdown,
             header_group,
             lines,
+            max_lines,
         }
     }
 
     pub fn apply_lang(&self, lang: Lang) {
         self.header_group.set_title(i18n::tab_log(lang));
         self.clear_button.set_label(i18n::btn_clear_log(lang));
+        self.limit_dropdown
+            .set_tooltip_text(Some(i18n::log_limit_label(lang)));
         self.empty.set_title(i18n::log_empty_title(lang));
         self.empty.set_description(Some(i18n::log_empty_desc(lang)));
     }
@@ -108,16 +155,20 @@ impl LogPanel {
         self.empty.set_visible(false);
         self.header_group.set_visible(true);
 
-        while *self.lines.borrow() > MAX_LINES {
-            let Some(first) = self.list.row_at_index(0) else {
-                break;
-            };
-            self.list.remove(&first);
-            *self.lines.borrow_mut() -= 1;
-        }
+        trim_list(&self.list, &self.lines, self.max_lines.get());
 
-        let adjustment = self.container.vadjustment();
+        let adjustment = self.inner_scroll.vadjustment();
         glib::idle_add_local_once(move || adjustment.set_value(adjustment.upper()));
+    }
+}
+
+fn trim_list(list: &gtk::ListBox, lines: &Rc<RefCell<usize>>, limit: usize) {
+    while *lines.borrow() > limit {
+        let Some(first) = list.row_at_index(0) else {
+            break;
+        };
+        list.remove(&first);
+        *lines.borrow_mut() -= 1;
     }
 }
 

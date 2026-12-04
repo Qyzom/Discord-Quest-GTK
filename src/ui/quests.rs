@@ -1,4 +1,4 @@
-//! Quests page: clean HIG account groups, quest rows, filtering and live progress.
+//! Quests page: clean HIG account groups, quest rows, filtering and aligned progress.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -47,7 +47,6 @@ pub struct AccountQuests {
 pub struct QuestRowWidgets {
     pub state: QuestState,
     pub progress: gtk::ProgressBar,
-    pub label: gtk::Label,
 }
 
 pub type RowMap = RefCell<HashMap<(String, String), QuestRowWidgets>>;
@@ -58,6 +57,7 @@ pub fn render(state: &Rc<State>) {
 
     let lang = state.lang();
     let filter = state.quest_filter.get();
+    let selected_acc = state.selected_account.borrow().clone();
     let accounts = state.quests.borrow();
     let total: usize = accounts.iter().map(|account| account.quests.len()).sum();
     state
@@ -65,6 +65,11 @@ pub fn render(state: &Rc<State>) {
         .set_visible(total == 0 && !state.busy.get());
 
     for account in accounts.iter() {
+        if let Some(ref only_key) = selected_acc {
+            if &account.key != only_key {
+                continue;
+            }
+        }
         let filtered: Vec<&QuestView> = account
             .quests
             .iter()
@@ -138,7 +143,6 @@ pub fn update_progress(state: &Rc<State>, account_key: &str, quest: &QuestView) 
         return false;
     }
     widgets.progress.set_fraction(quest.progress_ratio());
-    widgets.label.set_label(&quest.progress_text());
     true
 }
 
@@ -155,7 +159,8 @@ fn build_row(
         .build();
     row.add_prefix(&gtk::Image::from_icon_name(icon_for(quest)));
     row.set_activatable(false);
-    row.set_subtitle_lines(2);
+    row.set_title_lines(1);
+    row.set_subtitle_lines(1);
 
     let progress = gtk::ProgressBar::new();
     progress.set_fraction(quest.progress_ratio());
@@ -163,26 +168,21 @@ fn build_row(
     progress.set_valign(gtk::Align::Center);
     progress.set_show_text(false);
 
-    let text = gtk::Label::new(Some(&quest.progress_text()));
-    text.add_css_class("caption");
-    text.add_css_class("dim-label");
-    text.add_css_class("numeric");
-    text.set_width_chars(13);
-    text.set_xalign(1.0);
-
     let badge = design::badge_label(
         i18n::state_label(lang, quest.state),
         state_tone(quest.state),
     );
+    badge.set_width_chars(10);
+    badge.set_xalign(1.0);
 
-    let boxed = gtk::Box::builder()
+    // Fixed-width action slot so every progress bar aligns vertically regardless
+    // of whether the row has a Run/Claim button or not.
+    let action_slot = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
-        .spacing(design::SPACE_SM)
+        .halign(gtk::Align::Center)
         .valign(gtk::Align::Center)
+        .width_request(34)
         .build();
-    boxed.append(&progress);
-    boxed.append(&text);
-    boxed.append(&badge);
 
     if quest.state == QuestState::Available && !state.runs.borrow().contains_key(account_key) {
         let play = gtk::Button::from_icon_name("media-playback-start-symbolic");
@@ -196,7 +196,7 @@ fn build_row(
                 state.start_quests(Some(key.clone()), Some(id.clone()), true);
             });
         }
-        boxed.append(&play);
+        action_slot.append(&play);
     } else if quest.state == QuestState::Completed && !quest.claimed {
         let claim = gtk::Button::from_icon_name("object-select-symbolic");
         claim.add_css_class("flat");
@@ -209,14 +209,24 @@ fn build_row(
                 state.claim_quest(&key, &id);
             });
         }
-        boxed.append(&claim);
+        action_slot.append(&claim);
     }
+
+    let boxed = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(design::SPACE_SM)
+        .margin_start(design::SPACE_SM)
+        .margin_end(design::SPACE_XS)
+        .valign(gtk::Align::Center)
+        .build();
+    boxed.append(&progress);
+    boxed.append(&badge);
+    boxed.append(&action_slot);
 
     row.add_suffix(&boxed);
     let widgets = QuestRowWidgets {
         state: quest.state,
         progress,
-        label: text,
     };
     (row, widgets)
 }
@@ -253,7 +263,8 @@ fn state_tone(state: QuestState) -> Tone {
     match state {
         QuestState::Available => Tone::Neutral,
         QuestState::Running => Tone::Accent,
-        QuestState::Completed | QuestState::Claimed => Tone::Success,
+        QuestState::Completed => Tone::Accent,
+        QuestState::Claimed => Tone::Success,
         QuestState::Expired => Tone::Neutral,
         QuestState::Skipped => Tone::Warning,
         QuestState::Failed => Tone::Error,

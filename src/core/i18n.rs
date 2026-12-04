@@ -109,7 +109,7 @@ fn t<'a>(
 }
 
 pub fn app_title(_lang: Lang) -> &'static str {
-    "Discord Quests"
+    "QQests"
 }
 
 pub fn tab_quests(lang: Lang) -> &'static str {
@@ -951,4 +951,74 @@ pub fn log_empty_desc(lang: Lang) -> &'static str {
         "Les événements d'analyse, de jetons et de quêtes apparaîtront ici.",
         "扫描结果、令牌验证和任务进度事件将显示在此处。",
     )
+}
+
+pub fn filter_all_accounts(lang: Lang) -> &'static str {
+    t(lang, "All accounts", "Все аккаунты", "Усі акаунти", "Alle Konten", "Todas las cuentas", "Tous les comptes", "所有账号")
+}
+
+pub fn account_label(lang: Lang) -> &'static str {
+    t(lang, "Account", "Аккаунт", "Акаунт", "Konto", "Cuenta", "Compte", "账号")
+}
+
+pub fn log_limit_label(lang: Lang) -> &'static str {
+    t(lang, "Max lines", "Лимит строк", "Ліміт рядків", "Max. Zeilen", "Límite de líneas", "Max lignes", "最大行数")
+}
+
+pub fn settings_antifraud_title(lang: Lang) -> &'static str {
+    t(lang, "Anti-Fraud & Spoofing", "Антифрод и спуфинг", "Антифрод і спуфінг", "Anti-Fraud & Spoofing", "Antifraude y spoofing", "Anti-fraude & Spoofing", "反风控与伪装")
+}
+
+pub fn settings_respect_suspension_title(lang: Lang) -> &'static str {
+    t(lang, "Respect suspension flags", "Останавливаться при блокировке", "Зупинятися при блокуванні", "Sperr-Flags beachten", "Respetar bloqueos", "Respecter les suspensions", "遵守封禁状态")
+}
+
+pub fn settings_respect_suspension_sub(lang: Lang) -> &'static str {
+    t(
+        lang,
+        "Abort immediately if Discord reports questAccessSuspendedUntil",
+        "Не отправлять запросы, если Discord временно заблокировал квесты",
+        "Не надсилати запити, якщо Discord заблокував квести",
+        "Sofort abbrechen, wenn Discord Quests sperrt",
+        "Detener al instante si Discord bloquea las misiones",
+        "Arrêter immédiatement si Discord suspend les quêtes",
+        "若 Discord 报告任务受限则立即停止",
+    )
+}
+
+pub fn settings_spoof_headers_title(lang: Lang) -> &'static str {
+    t(lang, "Client fingerprint", "Отпечаток клиента", "Відбиток клієнта", "Client-Signatur", "Huella del cliente", "Empreinte client", "客户端指纹")
+}
+
+pub fn settings_spoof_headers_sub(lang: Lang) -> &'static str {
+    t(
+        lang,
+        "Official Linux desktop User-Agent & X-Super-Properties (REST only)",
+        "Официальные User-Agent и X-Super-Properties Linux-клиента",
+        "Офіційні User-Agent і X-Super-Properties Linux-клієнта",
+        "Offizieller Linux-Desktop User-Agent & X-Super-Properties",
+        "User-Agent y X-Super-Properties oficiales de Linux",
+        "User-Agent et X-Super-Properties officiels Linux",
+        "使用官方 Linux 桌面端 User-Agent 与 X-Super-Properties",
+    )
+}
+
+pub fn settings_check_updates(lang: Lang) -> &'static str {
+    t(lang, "Check for updates", "Проверить обновления", "Перевірити оновлення", "Nach Updates suchen", "Buscar actualizaciones", "Vérifier les mises à jour", "检查更新")
+}
+
+pub fn settings_website(lang: Lang) -> &'static str {
+    t(lang, "Repository", "Репозиторий", "Репозиторій", "Repository", "Repositorio", "Dépôt", "项目仓库")
+}
+
+pub fn settings_report_issue(lang: Lang) -> &'static str {
+    t(lang, "Report an issue", "Сообщить об ошибке", "Повідомити про помилку", "Problem melden", "Reportar un problema", "Signaler un bug", "反馈问题")
+}
+
+pub fn toast_scan_started(lang: Lang) -> &'static str {
+    t(lang, "Scanning local profiles…", "Сканирование профилей…", "Сканування профілів…", "Scanne Profile…", "Escaneando perfiles…", "Analyse des profils…", "正在扫描本地配置…")
+}
+
+pub fn toast_up_to_date(lang: Lang) -> &'static str {
+    t(lang, "You are on the latest version", "Установлена актуальная версия", "Встановлено актуальну версію", "Du nutzt die neueste Version", "Tienes la última versión", "Vous utilisez la dernière version", "已是最新版本")
 }

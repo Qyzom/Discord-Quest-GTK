@@ -86,6 +86,10 @@ pub struct Settings {
     pub start_minimized: bool,
     /// Create/remove XDG autostart desktop entry.
     pub autostart: bool,
+    /// Stop immediately if Discord reports quest suspension/block.
+    pub respect_suspension: bool,
+    /// Maximum number of log lines kept in the Log view.
+    pub log_limit: usize,
 }
 
 impl Default for Settings {
@@ -101,6 +105,8 @@ impl Default for Settings {
             minimize_to_tray: true,
             start_minimized: false,
             autostart: false,
+            respect_suspension: true,
+            log_limit: 250,
         }
     }
 }

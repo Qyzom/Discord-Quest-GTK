@@ -542,7 +542,8 @@ fn scan_storage(storage: &Path, log: &mut Vec<LogEntry>) -> StorageOutcome {
 
         let modified = metadata.modified().ok();
         let tokens = extract_tokens(&bytes);
-        if tokens.is_empty() && contains_marker(&bytes, b"token") && contains_marker(&bytes, b"v10")
+        if contains_marker(&bytes, b"token")
+            && (contains_marker(&bytes, b"v10") || contains_marker(&bytes, b"v11"))
         {
             outcome.encrypted_hint = true;
         }

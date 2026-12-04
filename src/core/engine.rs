@@ -329,14 +329,14 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
 
     if let Some(until) = feed.quest_access_suspended_until.as_deref() {
         emit(EngineEvent::Log(LogEntry::warn(format!(
-            "{who}: доступ к квестам приостановлен Discord до {until} — выполнение остановлено"
+            "{who}: quest access suspended by Discord until {until} — stopping"
         ))));
         emit(EngineEvent::Finished { account_key });
         return;
     }
     if let Some(until) = feed.quest_enrollment_blocked_until.as_deref() {
         emit(EngineEvent::Log(LogEntry::warn(format!(
-            "{who}: запись в квесты заблокирована до {until} — выполнение остановлено"
+            "{who}: quest enrollment blocked until {until} — stopping"
         ))));
         emit(EngineEvent::Finished { account_key });
         return;
@@ -357,7 +357,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         })
         .count();
     emit(EngineEvent::Log(LogEntry::info(format!(
-        "{who}: квестов в ленте — {}, к разбору — {}, доступных к выполнению — {supported}",
+        "{who}: {} quests in feed, {} actionable, {supported} ready",
         feed.quests.len(),
         jobs.len()
     ))));
@@ -392,7 +392,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         };
         if !gap.is_zero() {
             emit(EngineEvent::Log(LogEntry::info(format!(
-                "{who}: пауза {} с перед «{}»",
+                "{who}: waiting {}s before «{}»",
                 gap.as_secs(),
                 jobs[index].view.name
             ))));
@@ -594,9 +594,9 @@ fn claim(api: &DiscordApi, job: &mut Job, who: &str, emit: &Arc<impl Fn(EngineEv
             ))));
         }
         Err(ApiError::Captcha) => {
-            job.view.detail = Some("награда ждёт подтверждения в Discord (капча)".to_string());
+            job.view.detail = Some("hCaptcha required in Discord".to_string());
             emit(EngineEvent::Log(LogEntry::warn(format!(
-                "{who}: награда за «{}» ждёт подтверждения — откройте квесты в клиенте Discord",
+                "{who}: reward for «{}» requires hCaptcha — claim it in the Discord client",
                 job.view.name
             ))));
         }

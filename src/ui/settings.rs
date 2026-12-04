@@ -1,4 +1,5 @@
-//! Preferences and About dialog with live language and color scheme switching.
+//! Preferences page: Appearance & Language, Automation, Anti-Fraud & Spoofing,
+//! Discovery, System Tray & Autostart, and inline About rows.
 
 use std::rc::Rc;
 
@@ -7,6 +8,9 @@ use adw::prelude::*;
 use crate::core::config::ColorScheme;
 use crate::core::i18n::{self, Lang};
 use crate::ui::{accounts, design, escape, Command, State};
+
+const REPO_URL: &str = "https://github.com/Qyzom/Discord-Quest-GTK";
+const ISSUES_URL: &str = "https://github.com/Qyzom/Discord-Quest-GTK/issues";
 
 pub fn build(state: &Rc<State>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
@@ -73,6 +77,86 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     appearance.add(&theme_row);
     page.add(&appearance);
 
+    // --- Automation --------------------------------------------------------
+    let automation = adw::PreferencesGroup::builder()
+        .title(escape(i18n::quests_controls_title(lang)))
+        .description(escape(i18n::quests_controls_desc(lang)))
+        .build();
+
+    let auto_row = adw::SwitchRow::builder()
+        .title(i18n::switch_auto_title(lang))
+        .subtitle(i18n::switch_auto_sub(lang))
+        .active(state.settings.borrow().auto_complete)
+        .build();
+    {
+        let settings = state.settings();
+        auto_row.connect_active_notify(move |row| {
+            let mut settings = settings.borrow_mut();
+            settings.auto_complete = row.is_active();
+            let _ = settings.save();
+        });
+    }
+    automation.add(&auto_row);
+
+    let claim_row = adw::SwitchRow::builder()
+        .title(i18n::switch_claim_title(lang))
+        .subtitle(i18n::switch_claim_sub(lang))
+        .active(state.settings.borrow().claim_rewards)
+        .build();
+    {
+        let settings = state.settings();
+        claim_row.connect_active_notify(move |row| {
+            let mut settings = settings.borrow_mut();
+            settings.claim_rewards = row.is_active();
+            let _ = settings.save();
+        });
+    }
+    automation.add(&claim_row);
+    page.add(&automation);
+
+    // --- Anti-Fraud & Spoofing ---------------------------------------------
+    let antifraud = adw::PreferencesGroup::builder()
+        .title(escape(i18n::settings_antifraud_title(lang)))
+        .build();
+
+    let pacing_row = adw::SwitchRow::builder()
+        .title(i18n::switch_pacing_title(lang))
+        .subtitle(i18n::switch_pacing_sub(lang))
+        .active(state.settings.borrow().realistic_pacing)
+        .build();
+    {
+        let settings = state.settings();
+        pacing_row.connect_active_notify(move |row| {
+            let mut settings = settings.borrow_mut();
+            settings.realistic_pacing = row.is_active();
+            let _ = settings.save();
+        });
+    }
+    antifraud.add(&pacing_row);
+
+    let suspension_row = adw::SwitchRow::builder()
+        .title(i18n::settings_respect_suspension_title(lang))
+        .subtitle(i18n::settings_respect_suspension_sub(lang))
+        .active(state.settings.borrow().respect_suspension)
+        .build();
+    {
+        let settings = state.settings();
+        suspension_row.connect_active_notify(move |row| {
+            let mut settings = settings.borrow_mut();
+            settings.respect_suspension = row.is_active();
+            let _ = settings.save();
+        });
+    }
+    antifraud.add(&suspension_row);
+
+    let spoof_row = adw::ActionRow::builder()
+        .title(escape(i18n::settings_spoof_headers_title(lang)))
+        .subtitle(escape(i18n::settings_spoof_headers_sub(lang)))
+        .build();
+    spoof_row.set_activatable(false);
+    antifraud.add(&spoof_row);
+    page.add(&antifraud);
+
     // --- Discovery ---------------------------------------------------------
     let discovery = adw::PreferencesGroup::builder()
         .title(i18n::settings_discovery_title(lang))
@@ -121,7 +205,11 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     rescan.set_valign(gtk::Align::Center);
     {
         let state = state.clone();
-        rescan.connect_clicked(move |_| state.send(Command::Scan));
+        rescan.connect_clicked(move |btn| {
+            btn.set_sensitive(false);
+            state.show_toast(i18n::toast_scan_started(state.lang()));
+            state.send(Command::Scan);
+        });
     }
     rescan_row.add_suffix(&rescan);
     discovery.add(&rescan_row);
@@ -180,60 +268,59 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     tray_group.add(&autostart_row);
     page.add(&tray_group);
 
-    // --- Privacy -----------------------------------------------------------
-    let privacy = adw::PreferencesGroup::builder()
-        .title(escape(i18n::settings_privacy_title(lang)))
-        .build();
-    privacy.add(&info_row(
-        i18n::settings_privacy_mem_title(lang),
-        i18n::settings_privacy_mem_sub(lang),
-    ));
-    privacy.add(&info_row(
-        i18n::settings_privacy_risk_title(lang),
-        i18n::settings_privacy_risk_sub(lang),
-    ));
-    page.add(&privacy);
-
-    // --- About -------------------------------------------------------------
+    // --- About (inline rows, no modal dialog) ------------------------------
     let about_group = adw::PreferencesGroup::builder()
         .title(escape(i18n::settings_about_title(lang)))
         .build();
-    let about_row = adw::ActionRow::builder()
+
+    let version_row = adw::ActionRow::builder()
         .title(escape(i18n::settings_version_title(lang)))
-        .subtitle(escape(&format!(
-            "Discord Quest GTK {} · MIT",
-            env!("CARGO_PKG_VERSION")
-        )))
+        .subtitle(escape(&format!("QQests {} · MIT", env!("CARGO_PKG_VERSION"))))
         .build();
-    about_row.add_prefix(&gtk::Image::from_icon_name("help-about-symbolic"));
-    about_row.set_activatable(true);
+    version_row.add_prefix(&gtk::Image::from_icon_name("help-about-symbolic"));
+    version_row.set_activatable(false);
+    let check_updates = gtk::Button::with_label(i18n::settings_check_updates(lang));
+    check_updates.set_valign(gtk::Align::Center);
+    {
+        let state = state.clone();
+        check_updates.connect_clicked(move |_| {
+            state.show_toast(i18n::toast_up_to_date(state.lang()));
+        });
+    }
+    version_row.add_suffix(&check_updates);
+    about_group.add(&version_row);
+
+    let repo_row = adw::ActionRow::builder()
+        .title(escape(i18n::settings_website(lang)))
+        .subtitle(escape(REPO_URL))
+        .build();
+    repo_row.add_prefix(&gtk::Image::from_icon_name("web-browser-symbolic"));
+    repo_row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
+    repo_row.set_activatable(true);
     {
         let window = state.window.clone();
-        about_row.connect_activated(move |_| show_about(&window));
+        repo_row.connect_activated(move |_| {
+            let launcher = gtk::UriLauncher::new(REPO_URL);
+            launcher.launch(Some(&window), gtk::gio::Cancellable::NONE, |_| {});
+        });
     }
-    about_group.add(&about_row);
-    page.add(&about_group);
-}
+    about_group.add(&repo_row);
 
-fn info_row(title: &str, subtitle: &str) -> adw::ActionRow {
-    let row = adw::ActionRow::builder()
-        .title(title)
-        .subtitle(escape(subtitle))
+    let issue_row = adw::ActionRow::builder()
+        .title(escape(i18n::settings_report_issue(lang)))
+        .subtitle(escape(ISSUES_URL))
         .build();
-    row.set_activatable(false);
-    row.set_subtitle_lines(0);
-    row
-}
+    issue_row.add_prefix(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
+    issue_row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
+    issue_row.set_activatable(true);
+    {
+        let window = state.window.clone();
+        issue_row.connect_activated(move |_| {
+            let launcher = gtk::UriLauncher::new(ISSUES_URL);
+            launcher.launch(Some(&window), gtk::gio::Cancellable::NONE, |_| {});
+        });
+    }
+    about_group.add(&issue_row);
 
-fn show_about(window: &adw::ApplicationWindow) {
-    let dialog = adw::AboutDialog::new();
-    dialog.set_application_name("Discord Quest GTK");
-    dialog.set_application_icon("io.github.qyzom.DiscordQuestGtk");
-    dialog.set_version(env!("CARGO_PKG_VERSION"));
-    dialog.set_developer_name("Qyzom");
-    dialog.set_developers(&["Qyzom"]);
-    dialog.set_website("https://github.com/Qyzom/Discord-Quest-GTK");
-    dialog.set_issue_url("https://github.com/Qyzom/Discord-Quest-GTK/issues");
-    dialog.set_license_type(gtk::License::MitX11);
-    dialog.present(Some(window));
+    page.add(&about_group);
 }

@@ -23,6 +23,12 @@ pub struct QuestTray {
     events: Sender<Event>,
 }
 
+impl QuestTray {
+    pub fn set_lang(&mut self, lang: Lang) {
+        self.lang = lang;
+    }
+}
+
 impl Tray for QuestTray {
     fn id(&self) -> String {
         "io.github.qyzom.DiscordQuestGtk".to_string()
@@ -33,7 +39,7 @@ impl Tray for QuestTray {
     }
 
     fn title(&self) -> String {
-        "Discord Quests".to_string()
+        "QQuests".to_string()
     }
 
     fn activate(&mut self, _x: i32, _y: i32) {

@@ -1,7 +1,8 @@
 //! XDG paths and persisted preferences.
 //!
-//! Only preferences are persisted. Tokens are never written to disk, and the
-//! settings file is created `0600` anyway.
+//! Settings are stored in `settings.json` (`0600`). Discovered tokens are only
+//! persisted when `remember_accounts` is enabled, in the AES-256-GCM encrypted
+//! `tokens.enc` vault (`0600`).
 
 use std::fs;
 use std::io;
@@ -76,7 +77,7 @@ pub struct Settings {
     /// Random gaps between quests and drifting heartbeats instead of a fixed
     /// machine cadence.
     pub realistic_pacing: bool,
-    /// Interface language (`ru` / `en`).
+    /// Interface language (`en` / `ru` / `uk` / `de` / `es` / `fr` / `zh`).
     pub language: Lang,
     /// Adwaita color scheme preference (`system` / `light` / `dark`).
     pub color_scheme: ColorScheme,
@@ -183,7 +184,7 @@ impl Settings {
         let content = format!(
             "[Desktop Entry]\n\
              Type=Application\n\
-             Name=Discord Quest GTK\n\
+             Name=QQuests\n\
              Comment=Native GTK4 / Libadwaita Discord Quest manager\n\
              Exec={exec_line}\n\
              Icon=io.github.qyzom.DiscordQuestGtk\n\

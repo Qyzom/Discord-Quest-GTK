@@ -10,6 +10,7 @@ pub(crate) mod design;
 pub(crate) mod log;
 pub(crate) mod quests;
 pub(crate) mod settings;
+pub(crate) mod shell;
 pub(crate) mod tray;
 
 use std::cell::{Cell, RefCell};
@@ -143,6 +144,7 @@ pub struct State {
     quest_filter: Cell<quests::QuestFilter>,
     selected_account: RefCell<Option<String>>,
     runs: RefCell<HashMap<String, Arc<AtomicBool>>>,
+    account_blocks: RefCell<HashMap<String, String>>,
     profiles_checked: Cell<usize>,
     busy: Cell<bool>,
     verify_total: Cell<usize>,
@@ -286,7 +288,8 @@ fn build(app: &adw::Application) {
         quest_rows: RefCell::new(HashMap::new()),
         quest_filter: Cell::new(quests::QuestFilter::All),
         selected_account: RefCell::new(None),
-        runs: RefCell::new(HashMap::new()),
+            runs: RefCell::new(HashMap::new()),
+        account_blocks: RefCell::new(HashMap::new()),
         profiles_checked: Cell::new(0),
         busy: Cell::new(false),
         verify_total: Cell::new(0),
@@ -342,38 +345,14 @@ fn build(app: &adw::Application) {
         }
     }
 
-    let header = adw::HeaderBar::new();
-    let brand = gtk::Label::new(Some("QQuests"));
-    brand.add_css_class("heading");
-    brand.set_margin_start(design::SPACE_XS);
-    header.pack_start(&brand);
-    header.set_title_widget(Some(&tab_bar));
-
-    state.refresh.set_tooltip_text(Some(i18n::tooltip_rescan(lang)));
-    state.refresh.add_css_class("flat");
-    header.pack_end(&state.refresh);
-
-    state.status_label.add_css_class("dim-label");
-    state.status_label.add_css_class("caption");
-    state.status_label.set_xalign(0.0);
-    state.status_label.set_hexpand(true);
-    state.spinner.set_visible(false);
-
-    let status_bar = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(design::SPACE_XS)
-        .margin_start(design::SPACE_SM)
-        .margin_end(design::SPACE_SM)
-        .margin_top(8)
-        .margin_bottom(8)
-        .build();
-    status_bar.append(&state.spinner);
-    status_bar.append(&state.status_label);
-
-    let toolbar = adw::ToolbarView::new();
-    toolbar.add_top_bar(&header);
-    toolbar.add_bottom_bar(&status_bar);
-    toolbar.set_content(Some(&toast_overlay));
+    let toolbar = shell::build_toolbar(
+        &tab_bar,
+        &state.refresh,
+        &state.status_label,
+        &state.spinner,
+        lang,
+        &toast_overlay,
+    );
     window.set_content(Some(&toolbar));
 
     connect_controls(&state, &empty_button, &quests_load_button);
@@ -896,6 +875,7 @@ impl State {
                 run_desktop: s.run_desktop,
                 run_video: s.run_video,
                 run_activity: s.run_activity,
+                only_orbs: s.only_orbs,
                 only_quest: only_quest.clone(),
                 pacing,
                 stop,
@@ -935,7 +915,49 @@ impl State {
                 self.set_status(i18n::status_scanning(lang));
             }
             Event::ScanDone(report) => {
-                let report = *report;
+                let mut report = *report;
+                if self.settings.borrow().remember_accounts {
+                    for stored in crate::core::vault::load_tokens() {
+                        let exists = stored.user_id.is_some_and(|uid| {
+                            report.accounts.iter().any(|a| a.user_id == Some(uid))
+                        });
+                        if !exists {
+                            let key = stored
+                                .user_id
+                                .map(|id| id.to_string())
+                                .unwrap_or_else(|| "vault".to_string());
+                            report.accounts.push(token::Account {
+                                key,
+                                user_id: stored.user_id,
+                                token: token::SecretToken::new(stored.token),
+                                fallback_tokens: Vec::new(),
+                                sources: vec![token::Source {
+                                    client: token::ClientKind::Other,
+                                    install: token::InstallKind::Native,
+                                    profile: PathBuf::new(),
+                                    storage: PathBuf::new(),
+                                }],
+                                modified: None,
+                                identity: None,
+                                verification: token::Verification::Unknown,
+                            });
+                        }
+                    }
+                    let to_save: Vec<crate::core::vault::StoredToken> = report
+                        .accounts
+                        .iter()
+                        .map(|a| crate::core::vault::StoredToken {
+                            user_id: a.user_id,
+                            token: a.token.expose().to_string(),
+                            client_name: a
+                                .sources
+                                .first()
+                                .map(|s| s.client.label().to_string())
+                                .unwrap_or_else(|| "Vault".to_string()),
+                        })
+                        .collect();
+                    let _ = crate::core::vault::save_tokens(&to_save);
+                }
                 self.profiles_checked.set(report.profiles_checked);
                 self.accounts.replace(report.accounts);
                 self.clients.replace(report.clients);
@@ -1123,6 +1145,31 @@ impl State {
                 }
             }
             Event::Engine(EngineEvent::Log(entry)) => {
+                if entry.text.contains("quest enrollment blocked")
+                    || entry.text.contains("quest access suspended")
+                {
+                    self.set_status(&entry.text);
+                    self.show_toast(&entry.text);
+                    if let Some((who, reason)) = entry.text.split_once(": ") {
+                        let key = self
+                            .accounts
+                            .borrow()
+                            .iter()
+                            .find(|a| {
+                                a.identity.as_ref().is_some_and(|id| {
+                                    id.display_name() == who || id.username == who
+                                })
+                            })
+                            .map(|a| a.key.clone());
+                        if let Some(key) = key {
+                            self.account_blocks
+                                .borrow_mut()
+                                .insert(key, reason.to_string());
+                            accounts::render(self);
+                            quests::render(self);
+                        }
+                    }
+                }
                 self.append_log(&entry);
             }
             Event::Engine(EngineEvent::Finished { account_key }) => {

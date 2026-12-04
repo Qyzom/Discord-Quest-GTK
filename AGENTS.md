@@ -55,6 +55,7 @@ Discord-Quest-GTK/
 │       ├── log.rs                  # Log panel with clear button
 │       ├── quests.rs               # Quest cards, filtering, incremental progress updates
 │       ├── settings.rs             # Preferences, i18n/theme, tray/autostart & About dialog
+│       ├── shell.rs                # HeaderBar, ViewSwitcher, non-shifting bottom status_bar
 │       └── tray.rs                 # System tray (StatusNotifierItem via ksni)
 └── tests/
     └── core_tests.rs               # Token parsing, extraction, scan walk, redaction
@@ -100,7 +101,7 @@ Planned but absent: `core/spoof.rs`, `core/cdp.rs`, `ui/spoofer.rs`, `packaging/
 
 ## 3. UI & Build Rules
 
-1. **Native GTK4 + Libadwaita Only:** No custom CSS hacks, no emoji characters in UI strings, only standard Adwaita symbolic icons (`*-symbolic`). Verify an icon exists in the current Adwaita theme before using it: a missing name renders as the white "broken image" box (`emblem-ok-symbolic` is already gone from modern Adwaita; use `object-select-symbolic`).
+1. **Native GTK4 + Libadwaita Only:** No custom CSS hacks, no emoji characters in UI strings, only standard Adwaita symbolic icons (`*-symbolic`). Design spacing constants in `src/ui/design.rs`: `SPACE_XS = 6`, `SPACE_SM = 12`, `SPACE_MD = 18`, `SPACE_LG = 24`, `CLAMP_WIDTH = 760`. Header (`AdwHeaderBar`) and footer (`status_bar` in `ToolbarView`) both use `SPACE_XS` (6pt) outer horizontal margin so left-aligned labels align vertically. Verify an icon exists in the current Adwaita theme before using it: a missing name renders as the white "broken image" box (`emblem-ok-symbolic` is already gone from modern Adwaita; use `object-select-symbolic`).
 2. **Pango markup is on for Adwaita rows:** `AdwActionRow` / `AdwExpanderRow` / `AdwSwitchRow` titles and subtitles are parsed as markup. Every dynamic string (username, path, token length, error text) must go through `ui::escape` before it reaches a row, or a `<` in a path breaks the row with a `Gtk-WARNING`.
 3. **Non-Blocking UI:** All HTTP requests, LevelDB scans and quest heartbeats run off the GTK main loop. `discovery-worker` handles `Scan` / `Verify` and spawns one `quest-engine` thread per account; both send owned `Event`s through `std::sync::mpsc`, drained by `glib::timeout_add_local` (80 ms). No `await` and no blocking IO on the main loop, and no GTK type ever crosses a thread.
 4. **No Secret Leakage:** Redact authorization headers and tokens in all error messages and UI diagnostic logs. Never print a token prefix or suffix "for debugging" — a fragment is a credential leak too.

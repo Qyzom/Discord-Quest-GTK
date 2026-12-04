@@ -34,6 +34,13 @@ pub fn render(state: &Rc<State>) {
             rows.borrow_mut().push(row.clone());
             group.add(&row);
         }
+        let info_row = adw::ActionRow::builder()
+            .subtitle(escape(i18n::accounts_switcher_banner(lang)))
+            .subtitle_lines(3)
+            .build();
+        info_row.add_prefix(&gtk::Image::from_icon_name("dialog-information-symbolic"));
+        info_row.set_activatable(false);
+        group.add(&info_row);
         // Accordion: allow at most one expanded account card at a time.
         for (idx, row) in rows.borrow().iter().enumerate() {
             let rows = rows.clone();
@@ -102,18 +109,19 @@ fn build_account_row(
     }
     row.add_suffix(&check);
 
+    if let Some(block_reason) = state.account_blocks.borrow().get(&account.key) {
+        let block_row = adw::ActionRow::builder()
+            .title(escape(block_reason))
+            .build();
+        block_row.add_prefix(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
+        block_row.add_css_class("warning");
+        block_row.set_activatable(false);
+        row.add_row(&block_row);
+    }
+
     for source in &account.sources {
         row.add_row(&build_source_row(source, show_paths));
     }
-
-    let token_subtitle = escape(&i18n::token_row_sub(lang, account.token.length()));
-    let token_row = adw::ActionRow::builder()
-        .title(i18n::token_row_title(lang))
-        .subtitle(&token_subtitle)
-        .build();
-    token_row.add_prefix(&gtk::Image::from_icon_name("dialog-password-symbolic"));
-    token_row.set_activatable(false);
-    row.add_row(&token_row);
 
     if let Some(id) = account.user_id {
         let id_row = adw::ActionRow::builder()

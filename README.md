@@ -26,6 +26,7 @@
 > - **Executable Fingerprints:** Discord's desktop client heartbeats can carry an `executable_fingerprint` attestation produced by a real running binary. External REST tools (and client-side spoofers without a real game process) do not produce this attestation.
 > - **Telemetry Blockers Do Not Hide Quests:** Blocking analytics/telemetry (e.g., `NoTrack` in client mods) only stops product telemetry events. Quest progress is credited through `/quests/{id}/heartbeat` and `/quests/{id}/video-progress` — the functional requests themselves.
 > - **Do Not Run on Accounts You Cannot Afford to Lose:** Realistic pacing (`20–120s` start delay, `45–240s` between quests, `26–38s` jittered heartbeats, `20–120s` pre-claim pause) removes obvious metronome patterns, **not** detection risk.
+> - **Account Switcher:** Inactive accounts in Discord's built-in switcher are not stored in plaintext in LevelDB. Switch to each account once in your client and click **Refresh**, or enable **Save tokens encrypted on disk (AES-256)** in **Settings**.
 
 ---
 

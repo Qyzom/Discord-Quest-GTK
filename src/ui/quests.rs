@@ -96,6 +96,16 @@ pub fn render(state: &Rc<State>) {
             )))
             .build();
 
+        if let Some(block_reason) = state.account_blocks.borrow().get(&account.key) {
+            let block_row = adw::ActionRow::builder()
+                .title(escape(block_reason))
+                .build();
+            block_row.add_prefix(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
+            block_row.add_css_class("warning");
+            block_row.set_activatable(false);
+            group.add(&block_row);
+        }
+
         let running = state.runs.borrow().contains_key(&account.key);
         let action = gtk::Button::with_label(if running {
             i18n::btn_stop(lang)

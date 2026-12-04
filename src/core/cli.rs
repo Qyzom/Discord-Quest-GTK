@@ -223,6 +223,7 @@ fn run_account_quests(
             run_desktop: true,
             run_video: true,
             run_activity: true,
+            only_orbs: false,
             only_quest: only,
             pacing,
             stop,

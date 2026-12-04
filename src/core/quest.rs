@@ -214,11 +214,11 @@ impl Strategy {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Video => "видео",
-            Self::Desktop => "игра на ПК",
-            Self::Stream => "стрим на ПК",
-            Self::Activity => "активность",
-            Self::Unsupported(_) => "недоступно",
+            Self::Video => "video",
+            Self::Desktop => "play on desktop",
+            Self::Stream => "stream on desktop",
+            Self::Activity => "activity",
+            Self::Unsupported(_) => "unsupported",
         }
     }
 
@@ -370,12 +370,12 @@ fn strategy_for(kind: &str) -> Strategy {
         return Strategy::Activity;
     }
     if kind.contains("PLAY_ON_XBOX") {
-        return Strategy::Unsupported("консольная задача Xbox");
+        return Strategy::Unsupported("Xbox console task");
     }
     if kind.contains("PLAY_ON_PLAYSTATION") {
-        return Strategy::Unsupported("консольная задача PlayStation");
+        return Strategy::Unsupported("PlayStation console task");
     }
-    Strategy::Unsupported("неизвестный тип задачи")
+    Strategy::Unsupported("unknown task type")
 }
 
 /// Seconds since the Unix epoch.

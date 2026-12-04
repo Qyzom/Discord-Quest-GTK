@@ -135,13 +135,13 @@ pub enum QuestState {
 impl QuestState {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Available => "доступен",
-            Self::Running => "выполняется",
-            Self::Completed => "выполнен",
-            Self::Claimed => "награда получена",
-            Self::Expired => "истёк",
-            Self::Skipped => "пропущен",
-            Self::Failed => "ошибка",
+            Self::Available => "available",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Claimed => "claimed",
+            Self::Expired => "expired",
+            Self::Skipped => "skipped",
+            Self::Failed => "failed",
         }
     }
 }
@@ -178,7 +178,7 @@ impl QuestView {
     pub fn progress_text(&self) -> String {
         if self.target <= 0.0 {
             return if self.completed {
-                "готово".to_string()
+                "done".to_string()
             } else {
                 "—".to_string()
             };
@@ -279,7 +279,7 @@ pub fn claim_quest(
     };
     let Some(quest) = feed.quests.iter().find(|q| q.id == quest_id) else {
         emit(EngineEvent::Log(LogEntry::warn(format!(
-            "{display_name}: квест не найден в ленте"
+            "{display_name}: quest not found in feed"
         ))));
         return;
     };
@@ -476,7 +476,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                     jobs[index].quest.user_status = Some(status);
                     jobs[index].refresh();
                     emit(EngineEvent::Log(LogEntry::success(format!(
-                        "{who}: запись в «{}»",
+                        "{who}: enrolling in \"{}\"",
                         jobs[index].view.name
                     ))));
                 }
@@ -511,9 +511,9 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         jobs[index].view.state = QuestState::Running;
         jobs[index].view.detail = None;
         emit_jobs(&emit, &account_key, &jobs, single_mode);
-        let goal_unit = if is_count_based { "шт." } else { "с" };
+        let goal_unit = if is_count_based { "pts" } else { "s" };
         emit(EngineEvent::Log(LogEntry::info(format!(
-            "{who}: выполняю «{}» ({}, {} {goal_unit})",
+            "{who}: running \"{}\" ({}, {} {goal_unit})",
             jobs[index].view.name,
             strategy.label(),
             target.round() as i64
@@ -559,7 +559,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                             .as_ref()
                             .and_then(|key| key.as_ref().err())
                             .map(|error| error.message())
-                            .unwrap_or_else(|| "нет stream_key".into());
+                            .unwrap_or_else(|| "missing stream_key".into());
                         jobs[index].view.state = QuestState::Failed;
                         jobs[index].view.detail = Some(detail.clone());
                         emit(EngineEvent::Log(LogEntry::warn(format!(
@@ -574,7 +574,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                 jobs[index].view.state = QuestState::Skipped;
                 jobs[index].view.detail = Some(reason.to_string());
                 emit(EngineEvent::Log(LogEntry::warn(format!(
-                    "{who}: «{}» пропущен — {reason}",
+                    "{who}: \"{}\" skipped — {reason}",
                     jobs[index].view.name
                 ))));
                 Ok(())
@@ -605,7 +605,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
 
     emit_jobs(&emit, &account_key, &jobs, single_mode);
     emit(EngineEvent::Log(LogEntry::success(format!(
-        "{who}: проход по квестам завершён"
+        "{who}: quest pass finished"
     ))));
     emit(EngineEvent::Finished { account_key });
 }
@@ -635,7 +635,7 @@ fn claim(api: &DiscordApi, job: &mut Job, who: &str, emit: &Arc<impl Fn(EngineEv
             job.view.claimed = true;
             job.view.state = QuestState::Claimed;
             emit(EngineEvent::Log(LogEntry::success(format!(
-                "{who}: награда за «{}» получена{}",
+                "{who}: claimed reward for \"{}\"{}",
                 job.view.name,
                 job.view
                     .reward
@@ -654,7 +654,7 @@ fn claim(api: &DiscordApi, job: &mut Job, who: &str, emit: &Arc<impl Fn(EngineEv
         Err(error) => {
             job.view.detail = Some(error.message());
             emit(EngineEvent::Log(error.log_entry(&format!(
-                "{who}: награда за «{}»",
+                "{who}: reward for \"{}\"",
                 job.view.name
             ))));
         }
@@ -940,12 +940,12 @@ fn view_for(quest: &Quest, choice: Option<&TaskChoice>) -> QuestView {
         ),
         None => (
             String::new(),
-            "нет задач".to_string(),
-            Strategy::Unsupported("в конфиге квеста нет задач"),
+            "no tasks".to_string(),
+            Strategy::Unsupported("no tasks in quest config"),
             false,
             0.0,
             0.0,
-            Some("в конфиге квеста нет задач".to_string()),
+            Some("no tasks in quest config".to_string()),
         ),
     };
 

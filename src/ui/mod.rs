@@ -10,6 +10,7 @@ pub(crate) mod design;
 pub(crate) mod log;
 pub(crate) mod quests;
 pub(crate) mod settings;
+pub(crate) mod tray;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -87,6 +88,7 @@ pub enum Event {
     },
     FetchDone,
     Engine(EngineEvent),
+    Tray(tray::TrayAction),
 }
 
 pub struct State {
@@ -136,6 +138,7 @@ fn build(app: &adw::Application) {
 
     let (command_tx, command_rx) = channel();
     let (event_tx, event_rx) = channel();
+    let event_tx_tray = event_tx.clone();
     spawn_worker(command_rx, event_tx);
 
     let window = adw::ApplicationWindow::builder()
@@ -330,7 +333,26 @@ fn build(app: &adw::Application) {
     window.set_content(Some(&toolbar));
 
     connect_controls(&state, &empty_button, &quests_load_button);
-    window.present();
+
+    let _tray_handle = tray::spawn(lang, event_tx_tray);
+    {
+        let state = state.clone();
+        window.connect_close_request(move |win| {
+            if state.settings.borrow().minimize_to_tray {
+                win.set_visible(false);
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
+            }
+        });
+    }
+
+    let start_hidden = (state.settings.borrow().start_minimized
+        || std::env::args().any(|arg| arg == "--minimized"))
+        && state.snapshot_path.is_none();
+    if !start_hidden {
+        window.present();
+    }
 
     pump(state.clone(), event_rx);
     glib::idle_add_local_once(move || state.send(Command::Scan));
@@ -1025,6 +1047,23 @@ impl State {
                 }
                 self.maybe_snapshot();
             }
+            Event::Tray(action) => match action {
+                tray::TrayAction::ToggleWindow => {
+                    if self.window.is_visible() {
+                        self.window.set_visible(false);
+                    } else {
+                        self.window.present();
+                    }
+                }
+                tray::TrayAction::RunQuests => {
+                    self.start_quests(None, None, false);
+                }
+                tray::TrayAction::Quit => {
+                    if let Some(app) = self.window.application() {
+                        app.quit();
+                    }
+                }
+            },
         }
     }
 

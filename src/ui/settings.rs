@@ -126,6 +126,59 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     discovery.add(&rescan_row);
     page.add(&discovery);
 
+    // --- System Tray & Autostart -------------------------------------------
+    let tray_group = adw::PreferencesGroup::builder()
+        .title(escape(i18n::settings_tray_title(lang)))
+        .build();
+
+    let min_tray_row = adw::SwitchRow::builder()
+        .title(i18n::settings_minimize_tray_title(lang))
+        .subtitle(i18n::settings_minimize_tray_sub(lang))
+        .active(state.settings.borrow().minimize_to_tray)
+        .build();
+    {
+        let settings = state.settings();
+        min_tray_row.connect_active_notify(move |row| {
+            let mut settings = settings.borrow_mut();
+            settings.minimize_to_tray = row.is_active();
+            let _ = settings.save();
+        });
+    }
+    tray_group.add(&min_tray_row);
+
+    let start_min_row = adw::SwitchRow::builder()
+        .title(i18n::settings_start_minimized_title(lang))
+        .subtitle(i18n::settings_start_minimized_sub(lang))
+        .active(state.settings.borrow().start_minimized)
+        .build();
+    {
+        let settings = state.settings();
+        start_min_row.connect_active_notify(move |row| {
+            let mut settings = settings.borrow_mut();
+            settings.start_minimized = row.is_active();
+            let _ = settings.save();
+            let _ = settings.sync_autostart();
+        });
+    }
+    tray_group.add(&start_min_row);
+
+    let autostart_row = adw::SwitchRow::builder()
+        .title(i18n::settings_autostart_title(lang))
+        .subtitle(i18n::settings_autostart_sub(lang))
+        .active(state.settings.borrow().autostart)
+        .build();
+    {
+        let settings = state.settings();
+        autostart_row.connect_active_notify(move |row| {
+            let mut settings = settings.borrow_mut();
+            settings.autostart = row.is_active();
+            let _ = settings.save();
+            let _ = settings.sync_autostart();
+        });
+    }
+    tray_group.add(&autostart_row);
+    page.add(&tray_group);
+
     // --- Privacy -----------------------------------------------------------
     let privacy = adw::PreferencesGroup::builder()
         .title(escape(i18n::settings_privacy_title(lang)))

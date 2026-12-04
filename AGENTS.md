@@ -36,18 +36,21 @@ Discord-Quest-GTK/
 │   ├── core/
 │   │   ├── mod.rs
 │   │   ├── api.rs                  # Discord REST client (identity, quests, heartbeat, claim)
-│   │   ├── cli.rs                  # --scan / --quests / --run-quests headless mode
-│   │   ├── config.rs               # XDG paths + settings.json (never contains a token)
-│   │   ├── engine.rs               # autonomous quest loop + UI view models
+│   │   ├── cli.rs                  # --scan / --quests / --run-quests / --help headless mode
+│   │   ├── config.rs               # XDG paths, settings.json, autostart .desktop sync
+│   │   ├── engine.rs               # autonomous quest loop, fetch_quests_snapshot, claim_quest
+│   │   ├── i18n.rs                 # Native EN/RU localization (Lang::En default)
 │   │   ├── log.rs                  # Level/LogEntry + token redaction
 │   │   ├── quest.rs                # Quest/task models, strategy selection, RFC 3339
 │   │   └── token.rs                # LevelDB token discovery, client table, grouping
 │   └── ui/
-│       ├── mod.rs                  # Adw shell, State, worker bridge, snapshot hook
+│       ├── mod.rs                  # Adw shell, ToastOverlay, State, worker bridge, snapshot hook
 │       ├── accounts.rs             # Account + client rows (Pango-escaped)
-│       ├── log.rs                  # Log panel
-│       ├── quests.rs               # Quest cards, progress, run/stop buttons
-│       └── settings.rs             # Preferences + About dialog
+│       ├── design.rs               # GNOME HIG design system (6pt spacing, tones, AdwStyleManager)
+│       ├── log.rs                  # Log panel with clear button
+│       ├── quests.rs               # Quest cards, filtering, incremental progress updates
+│       ├── settings.rs             # Preferences, i18n/theme, tray/autostart & About dialog
+│       └── tray.rs                 # System tray (StatusNotifierItem via ksni)
 └── tests/
     └── core_tests.rs               # Token parsing, extraction, scan walk, redaction
 ```

@@ -2,7 +2,7 @@
 
 <img src="assets/icons/discord-quest-gtk.svg" alt="Discord-Quest-GTK Logo" width="96" />
 
-# Discord-Quest-GTK
+# QQests (Discord-Quest-GTK)
 
 **Native Linux Discord Quest manager and auto-completer.**  
 *Pure Rust • GTK4 + Libadwaita • REST quest engine • 7 languages (EN/RU/UK/DE/ES/FR/ZH) • Wayland & X11*
@@ -41,11 +41,10 @@
 - **7-Language Live Localization:** Native internationalization (`src/core/i18n.rs`) supporting **English** (default), **Русский**, **Українська**, **Deutsch**, **Español**, **Français**, and **中文** with instant switching in Settings.
 - **Multi-Client Token Discovery:** Scans native (`~/.config`), Flatpak (`~/.var/app`), and Snap (`~/snap`) profiles for Discord Stable/PTB/Canary/Development, Vesktop, Equibop, Equicord, ArmCord, Legcord, WebCord, Dorion, GoofCord, and `*cord` forks.
 - **In-Memory Security:** Tokens are stored in `Zeroizing<String>` buffers, redacted from all logs and error messages, and never written to disk.
-- **Quest Support:**
-  - `WATCH_VIDEO` / `WATCH_VIDEO_ON_MOBILE` via `/video-progress`
-  - `PLAY_ON_DESKTOP` & `STREAM_ON_DESKTOP` via `/heartbeat`
-  - `PLAY_ACTIVITY` & `ACHIEVEMENT_IN_ACTIVITY` via `/heartbeat`
-  - `PLAY_ON_XBOX` / `PLAY_ON_PLAYSTATION` are honestly reported as unsupported on Linux.
+- **Quest Support (Honest Scope):**
+  - **Supported via REST:** `PLAY_ON_DESKTOP` and `PLAY_ACTIVITY` (via `/heartbeat`), `WATCH_VIDEO` / `WATCH_VIDEO_ON_MOBILE` (via `/video-progress`).
+  - **Best-effort / Limited without client injection:** `STREAM_ON_DESKTOP` and `ACHIEVEMENT_IN_ACTIVITY` — without injecting into the Discord client's internal JS stores (`ApplicationStreamingStore`) or forging OAuth2 activity grants on `discordsays.com`, these cannot be guaranteed by an external REST client.
+  - **Unsupported:** `PLAY_ON_XBOX` and `PLAY_ON_PLAYSTATION` console quests are honestly skipped.
 - **Realistic Pacing:** Randomized gaps between quests, warm-up delays, and jittered heartbeat intervals (with `--fast` available for CLI testing).
 - **Headless CLI:** Full terminal support via `--scan`, `--verify`, `--quests`, `--run-quests`, `--only <id>`, `--fast`, `--help`, and `--version`.
 

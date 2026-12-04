@@ -31,6 +31,23 @@ use crate::core::log::LogEntry;
 use crate::core::token::{self, Account, ClientScan, SecretToken, Verification};
 
 const APP_ID: &str = "io.github.qyzom.DiscordQuestGtk";
+const APP_ICON_SVG: &[u8] = include_bytes!("../../assets/icons/discord-quest-gtk.svg");
+
+fn install_app_icon() {
+    let data_home = std::env::var_os("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| crate::core::config::home_dir().join(".local/share"));
+    let icon_dir = data_home.join("icons/hicolor/scalable/apps");
+    if std::fs::create_dir_all(&icon_dir).is_ok() {
+        let icon_path = icon_dir.join(format!("{APP_ID}.svg"));
+        let _ = std::fs::write(icon_path, APP_ICON_SVG);
+    }
+    if let Some(display) = gtk::gdk::Display::default() {
+        let theme = gtk::IconTheme::for_display(&display);
+        theme.add_search_path(data_home.join("icons"));
+    }
+}
 
 /// Adwaita parses row titles and subtitles as Pango markup; anything that can
 /// contain a username, a path or a `<` has to be escaped before it gets there.
@@ -39,10 +56,11 @@ pub(crate) fn escape(text: &str) -> String {
 }
 
 pub fn run() {
-    glib::set_application_name("Discord Quest GTK");
+    glib::set_application_name("QQests");
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_startup(|_| {
         let _ = adw::init();
+        install_app_icon();
         gtk::Window::set_default_icon_name(APP_ID);
     });
     app.connect_activate(build);
@@ -122,6 +140,7 @@ pub struct State {
     quests: RefCell<Vec<quests::AccountQuests>>,
     quest_rows: quests::RowMap,
     quest_filter: Cell<quests::QuestFilter>,
+    selected_account: RefCell<Option<String>>,
     runs: RefCell<HashMap<String, Arc<AtomicBool>>>,
     profiles_checked: Cell<usize>,
     busy: Cell<bool>,
@@ -179,12 +198,7 @@ fn build(app: &adw::Application) {
     quests_content.append(&quests_controls_box);
     quests_content.append(&quests_empty);
     quests_content.append(&quests_box);
-    let quests_page_tab = stack.add_titled_with_icon(
-        &quests_page,
-        Some("quests"),
-        i18n::tab_quests(lang),
-        "starred-symbolic",
-    );
+    let quests_page_tab = stack.add_titled(&quests_page, Some("quests"), i18n::tab_quests(lang));
 
     // --- accounts page -----------------------------------------------------
     let (accounts_page, accounts_content) = design::page_container();
@@ -212,33 +226,20 @@ fn build(app: &adw::Application) {
     accounts_content.append(&empty);
     accounts_content.append(&accounts_box);
     accounts_content.append(&clients_box);
-    let accounts_page_tab = stack.add_titled_with_icon(
-        &accounts_page,
-        Some("accounts"),
-        i18n::tab_accounts(lang),
-        "system-users-symbolic",
-    );
+    let accounts_page_tab =
+        stack.add_titled(&accounts_page, Some("accounts"), i18n::tab_accounts(lang));
 
     // --- log page ----------------------------------------------------------
-    let log_panel = log::LogPanel::new(lang);
-    let log_page_tab = stack.add_titled_with_icon(
-        &log_panel.container,
-        Some("log"),
-        i18n::tab_log(lang),
-        "text-x-generic-symbolic",
-    );
+    let log_panel = log::LogPanel::new(lang, settings.log_limit);
+    let log_page_tab = stack.add_titled(&log_panel.container, Some("log"), i18n::tab_log(lang));
 
     // --- settings page -----------------------------------------------------
     let settings_host = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .vexpand(true)
         .build();
-    let settings_page_tab = stack.add_titled_with_icon(
-        &settings_host,
-        Some("settings"),
-        i18n::tab_settings(lang),
-        "emblem-system-symbolic",
-    );
+    let settings_page_tab =
+        stack.add_titled(&settings_host, Some("settings"), i18n::tab_settings(lang));
 
     let toast_overlay = adw::ToastOverlay::new();
     toast_overlay.set_child(Some(&stack));
@@ -273,6 +274,7 @@ fn build(app: &adw::Application) {
         quests: RefCell::new(Vec::new()),
         quest_rows: RefCell::new(HashMap::new()),
         quest_filter: Cell::new(quests::QuestFilter::All),
+        selected_account: RefCell::new(None),
         runs: RefCell::new(HashMap::new()),
         profiles_checked: Cell::new(0),
         busy: Cell::new(false),
@@ -297,6 +299,10 @@ fn build(app: &adw::Application) {
         .build();
 
     let header = adw::HeaderBar::new();
+    let brand = gtk::Label::new(Some("QQests"));
+    brand.add_css_class("heading");
+    brand.set_margin_start(design::SPACE_XS);
+    header.pack_start(&brand);
     header.set_title_widget(Some(&switcher));
 
     state.verify.set_tooltip_text(Some(i18n::tooltip_verify(lang)));
@@ -364,55 +370,40 @@ fn build_quests_controls(state: &Rc<State>) {
     design::clear_box(&state.quests_controls_box);
     let lang = state.lang();
 
-    let controls = adw::PreferencesGroup::builder()
-        .title(i18n::quests_controls_title(lang))
-        .description(i18n::quests_controls_desc(lang))
-        .build();
+    let controls = adw::PreferencesGroup::new();
 
-    let auto_row = adw::SwitchRow::builder()
-        .title(i18n::switch_auto_title(lang))
-        .subtitle(i18n::switch_auto_sub(lang))
-        .active(state.settings.borrow().auto_complete)
-        .build();
-    {
-        let settings = state.settings();
-        auto_row.connect_active_notify(move |row| {
-            let mut settings = settings.borrow_mut();
-            settings.auto_complete = row.is_active();
-            let _ = settings.save();
-        });
+    let quests_list = state.quests.borrow();
+    if quests_list.len() > 1 {
+        let mut labels = vec![i18n::filter_all_accounts(lang).to_string()];
+        let mut keys: Vec<Option<String>> = vec![None];
+        for acc in quests_list.iter() {
+            labels.push(acc.name.clone());
+            keys.push(Some(acc.key.clone()));
+        }
+        let str_refs: Vec<&str> = labels.iter().map(|s| s.as_str()).collect();
+        let acc_model = gtk::StringList::new(&str_refs);
+        let current_key = state.selected_account.borrow().clone();
+        let selected_idx = keys
+            .iter()
+            .position(|k| *k == current_key)
+            .unwrap_or(0) as u32;
+        let acc_row = adw::ComboRow::builder()
+            .title(i18n::account_label(lang))
+            .model(&acc_model)
+            .selected(selected_idx)
+            .build();
+        {
+            let state = state.clone();
+            acc_row.connect_selected_notify(move |row| {
+                let idx = row.selected() as usize;
+                let key = keys.get(idx).cloned().flatten();
+                *state.selected_account.borrow_mut() = key;
+                quests::render(&state);
+            });
+        }
+        controls.add(&acc_row);
     }
-    controls.add(&auto_row);
-
-    let claim_row = adw::SwitchRow::builder()
-        .title(i18n::switch_claim_title(lang))
-        .subtitle(i18n::switch_claim_sub(lang))
-        .active(state.settings.borrow().claim_rewards)
-        .build();
-    {
-        let settings = state.settings();
-        claim_row.connect_active_notify(move |row| {
-            let mut settings = settings.borrow_mut();
-            settings.claim_rewards = row.is_active();
-            let _ = settings.save();
-        });
-    }
-    controls.add(&claim_row);
-
-    let pacing_row = adw::SwitchRow::builder()
-        .title(i18n::switch_pacing_title(lang))
-        .subtitle(i18n::switch_pacing_sub(lang))
-        .active(state.settings.borrow().realistic_pacing)
-        .build();
-    {
-        let settings = state.settings();
-        pacing_row.connect_active_notify(move |row| {
-            let mut settings = settings.borrow_mut();
-            settings.realistic_pacing = row.is_active();
-            let _ = settings.save();
-        });
-    }
-    controls.add(&pacing_row);
+    drop(quests_list);
 
     let filter_model = gtk::StringList::new(&[
         i18n::filter_all(lang),
@@ -887,6 +878,7 @@ impl State {
                     self.append_log(entry);
                 }
                 accounts::render(self);
+                rebuild_settings_page(self);
                 self.set_busy(false);
                 let count = self.accounts.borrow().len();
                 let clients = self
@@ -1001,6 +993,7 @@ impl State {
                     .map(|group| group.quests.len())
                     .sum();
                 self.set_status(i18n::status_quests_loaded(lang, total));
+                build_quests_controls(self);
                 quests::render(self);
                 if self.quests_settled() {
                     self.maybe_snapshot();

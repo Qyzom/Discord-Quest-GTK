@@ -1040,18 +1040,23 @@ impl State {
                     .find(|account| account.key == account_key)
                     .map(|account| account.display_name())
                     .unwrap_or_else(|| account_key.clone());
-                {
+                let added_new = {
                     let mut groups = self.quests.borrow_mut();
                     if let Some(group) = groups.iter_mut().find(|group| group.key == account_key) {
                         group.quests = list;
                         group.name = name;
+                        false
                     } else {
                         groups.push(quests::AccountQuests {
                             key: account_key,
                             name,
                             quests: list,
                         });
+                        true
                     }
+                };
+                if added_new {
+                    build_quests_controls(self);
                 }
                 quests::render(self);
                 if self.quests_settled() {

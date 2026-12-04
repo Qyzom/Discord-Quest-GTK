@@ -24,7 +24,7 @@ pub struct LogPanel {
 }
 
 impl LogPanel {
-    pub fn new(lang: Lang, initial_limit: usize) -> Self {
+    pub fn new(lang: Lang, initial_limit: usize, on_limit_change: impl Fn(usize) + 'static) -> Self {
         let (outer_scroll, content) = design::page_container();
 
         let max_lines = Rc::new(Cell::new(initial_limit.max(50)));
@@ -105,6 +105,7 @@ impl LogPanel {
                     .unwrap_or(250);
                 max_lines.set(limit);
                 trim_list(&list, &lines, limit);
+                on_limit_change(limit);
             });
         }
 

@@ -73,47 +73,6 @@ Requires Rust 1.82+, GTK4 (`libgtk-4-dev`), and Libadwaita (`libadwaita-1-dev`).
 
 ---
 
-## Project Structure
-
-```text
-Discord-Quest-GTK/
-├── assets/
-│   ├── icons/discord-quest-gtk.svg
-│   ├── io.github.qyzom.DiscordQuestGtk.desktop
-│   └── screenshots/{accounts,quests,settings}.png
-├── src/
-│   ├── core/
-│   │   ├── api.rs                     # Discord REST API client
-│   │   ├── cli.rs                     # Headless CLI runner
-│   │   ├── config.rs                  # XDG settings & autostart
-│   │   ├── engine.rs                  # Quest execution engine
-│   │   ├── i18n.rs                    # 7-language localization
-│   │   ├── log.rs                     # Structured logging
-│   │   ├── quest.rs                   # Quest models & strategies
-│   │   ├── token.rs                   # Local client token scanner
-│   │   └── vault.rs                   # AES-256-GCM encrypted token vault
-│   ├── ui/
-│   │   ├── accounts.rs                # Accounts tab
-│   │   ├── design.rs                  # Theme & styling helpers
-│   │   ├── log.rs                     # Log viewer panel
-│   │   ├── mod.rs                     # Main GTK4/Adwaita window & state
-│   │   ├── quests.rs                  # Quests tab
-│   │   ├── settings.rs                # Settings tab
-│   │   ├── shell.rs                   # Window shell helpers
-│   │   └── tray.rs                    # ksni system tray integration
-│   ├── lib.rs
-│   └── main.rs
-├── tests/
-│   ├── core_tests.rs
-│   └── quest_tests.rs
-├── CHANGELOG.md
-├── AGENTS.md
-├── README.md
-└── LICENSE
-```
-
----
-
 ## License
 
 MIT License — see [LICENSE](LICENSE) for details.

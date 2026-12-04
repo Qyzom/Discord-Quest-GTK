@@ -98,6 +98,25 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     }
     automation.add(&auto_row);
 
+    let save_tokens_row = adw::SwitchRow::builder()
+        .title(i18n::settings_save_tokens_title(lang))
+        .subtitle(i18n::settings_save_tokens_sub(lang))
+        .active(state.settings.borrow().remember_accounts)
+        .build();
+    {
+        let settings = state.settings();
+        save_tokens_row.connect_active_notify(move |row| {
+            let active = row.is_active();
+            let mut settings = settings.borrow_mut();
+            settings.remember_accounts = active;
+            let _ = settings.save();
+            if !active {
+                crate::core::vault::clear_tokens();
+            }
+        });
+    }
+    automation.add(&save_tokens_row);
+
     let claim_row = adw::SwitchRow::builder()
         .title(i18n::switch_claim_title(lang))
         .subtitle(i18n::switch_claim_sub(lang))
@@ -193,6 +212,20 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         });
     }
     quest_types.add(&activity_row);
+
+    let only_orbs_row = adw::SwitchRow::builder()
+        .title(i18n::settings_only_orbs(lang))
+        .active(state.settings.borrow().only_orbs)
+        .build();
+    {
+        let settings = state.settings();
+        only_orbs_row.connect_active_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.only_orbs = row.is_active();
+            let _ = s.save();
+        });
+    }
+    quest_types.add(&only_orbs_row);
     page.add(&quest_types);
 
     // --- Anti-Fraud & Spoofing ---------------------------------------------

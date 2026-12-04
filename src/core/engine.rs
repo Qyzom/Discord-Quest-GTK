@@ -237,6 +237,7 @@ pub struct RunConfig {
     pub run_desktop: bool,
     pub run_video: bool,
     pub run_activity: bool,
+    pub only_orbs: bool,
     /// `Some(id)` runs a single quest, `None` runs the whole feed.
     pub only_quest: Option<String>,
     /// Realistic gaps and drifting heartbeats, or the fixed fast cadence.
@@ -421,6 +422,15 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
             _ => true,
         };
         if !strategy_allowed && !jobs[index].view.completed {
+            continue;
+        }
+        if config.only_orbs
+            && !jobs[index]
+                .view
+                .reward
+                .as_deref()
+                .is_some_and(|r| r.to_ascii_lowercase().contains("orb"))
+        {
             continue;
         }
 

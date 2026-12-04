@@ -94,6 +94,10 @@ pub struct Settings {
     pub run_desktop: bool,
     pub run_video: bool,
     pub run_activity: bool,
+    /// Only run quests that reward Discord Orbs.
+    pub only_orbs: bool,
+    /// Save discovered accounts encrypted on disk (AES-256-GCM).
+    pub remember_accounts: bool,
     /// Numeric anti-fraud timing windows (seconds).
     pub heartbeat_min_s: u64,
     pub heartbeat_max_s: u64,
@@ -122,6 +126,8 @@ impl Default for Settings {
             run_desktop: true,
             run_video: true,
             run_activity: true,
+            only_orbs: false,
+            remember_accounts: false,
             heartbeat_min_s: 26,
             heartbeat_max_s: 38,
             between_min_s: 45,

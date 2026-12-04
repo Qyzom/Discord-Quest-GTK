@@ -1039,6 +1039,22 @@ pub fn settings_type_activity(lang: Lang) -> &'static str {
     t(lang, "Activities (PLAY_ACTIVITY)", "Активности (PLAY_ACTIVITY)", "Активності (PLAY_ACTIVITY)", "Aktivitäten (PLAY_ACTIVITY)", "Actividades (PLAY_ACTIVITY)", "Activités (PLAY_ACTIVITY)", "活动 (PLAY_ACTIVITY)")
 }
 
+pub fn settings_only_orbs(lang: Lang) -> &'static str {
+    t(lang, "Only quests with Orbs reward", "Только квесты с наградой Orbs", "Тільки квести з нагородою Orbs", "Nur Quests mit Orbs-Belohnung", "Solo misiones con recompensa Orbs", "Uniquement les quêtes avec Orbs", "仅执行奖励 Orbs 的任务")
+}
+
+pub fn settings_save_tokens_title(lang: Lang) -> &'static str {
+    t(lang, "Save tokens encrypted on disk", "Сохранять токены на диск (AES-256)", "Зберігати токени на диск (AES-256)", "Token verschlüsselt speichern", "Guardar tokens cifrados en disco", "Enregistrer les jetons chiffrés", "加密保存令牌到磁盘")
+}
+
+pub fn settings_save_tokens_sub(lang: Lang) -> &'static str {
+    t(lang, "Recommended if you use 2 or more accounts", "Рекомендуется, если у вас 2 аккаунта и больше", "Рекомендується, якщо у вас 2 акаунти і більше", "Empfohlen bei 2 oder mehr Konten", "Recomendado si tienes 2 o más cuentas", "Recommandé si vous avez 2 comptes ou plus", "如果您有 2 个或更多账号，建议开启")
+}
+
+pub fn accounts_switcher_banner(lang: Lang) -> &'static str {
+    t(lang, "Account Switcher: inactive accounts are not stored in plaintext by Discord clients. Switch to an account once in your client and click Refresh (or enable encrypted token saving in Settings).", "Account Switcher: неактивные аккаунты не хранятся в открытом виде. Переключитесь на аккаунт в клиенте и нажмите Обновить (или включите шифрованное сохранение токенов в Настройках).", "Account Switcher: неактивні акаунти не зберігаються у відкритому вигляді. Перемкніться на акаунт у клієнті та натисніть Оновити (або увімкніть шифроване збереження токенів у Налаштуваннях).", "Kontowechsler: Inaktive Konten werden nicht im Klartext gespeichert. Einmal im Client wechseln und aktualisieren (oder verschlüsselte Speicherung in den Einstellungen aktivieren).", "Selector de cuentas: las cuentas inactivas no se guardan en texto plano. Cambia a la cuenta en tu cliente y pulsa Actualizar (o activa el guardado cifrado en Ajustes).", "Sélecteur de compte : les comptes inactifs ne sont pas stockés en clair. Basculez vers le compte dans votre client et cliquez sur Actualiser (ou activez l'enregistrement chiffré).", "账号切换器：非活动账号不会以明文存储。请在客户端切换一次账号后点击刷新（或在设置中开启加密保存令牌）。")
+}
+
 pub fn settings_autopoll_title(lang: Lang) -> &'static str {
     t(lang, "Auto-poll new quests", "Автопроверка новых квестов", "Автоперевірка нових квестів", "Neue Quests automatisch prüfen", "Buscar nuevas misiones", "Vérifier les nouvelles quêtes", "自动检查新任务")
 }

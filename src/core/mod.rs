@@ -8,3 +8,4 @@ pub mod i18n;
 pub mod log;
 pub mod quest;
 pub mod token;
+pub mod vault;

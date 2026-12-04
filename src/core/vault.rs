@@ -1,6 +1,6 @@
 //! Encrypted on-disk token vault (AES-256-GCM).
 //!
-//! Opt-in only (`Settings::save_tokens`). Stores discovered tokens encrypted
+//! Opt-in only (`Settings::remember_accounts`). Stores discovered tokens encrypted
 //! with a key derived from `/etc/machine-id`, the current user's home/uid, and
 //! a domain separator, using a fresh 96-bit random nonce per write.
 
@@ -13,6 +13,7 @@ use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use zeroize::{Zeroize, Zeroizing};
 
 use super::config::settings_path;
 
@@ -24,6 +25,12 @@ pub struct StoredToken {
     pub user_id: Option<u64>,
     pub token: String,
     pub client_name: String,
+}
+
+impl Drop for StoredToken {
+    fn drop(&mut self) {
+        self.token.zeroize();
+    }
 }
 
 fn vault_path() -> PathBuf {
@@ -56,9 +63,10 @@ pub fn save_tokens(entries: &[StoredToken]) -> io::Result<()> {
         fs::create_dir_all(parent)?;
     }
 
-    let plaintext = serde_json::to_vec(entries).map_err(io::Error::other)?;
-    let key = derive_key();
+    let plaintext = Zeroizing::new(serde_json::to_vec(entries).map_err(io::Error::other)?);
+    let mut key = derive_key();
     let cipher = Aes256Gcm::new_from_slice(&key).map_err(io::Error::other)?;
+    key.zeroize();
 
     let mut nonce_bytes = [0u8; 12];
     getrandom::getrandom(&mut nonce_bytes).map_err(|e| io::Error::other(e.to_string()))?;
@@ -89,11 +97,13 @@ pub fn load_tokens() -> Vec<StoredToken> {
     let nonce = Nonce::from_slice(&blob[MAGIC.len()..MAGIC.len() + 12]);
     let ciphertext = &blob[MAGIC.len() + 12..];
 
-    let key = derive_key();
+    let mut key = derive_key();
     let Ok(cipher) = Aes256Gcm::new_from_slice(&key) else {
+        key.zeroize();
         return Vec::new();
     };
-    let Ok(plaintext) = cipher.decrypt(nonce, ciphertext) else {
+    key.zeroize();
+    let Ok(plaintext) = cipher.decrypt(nonce, ciphertext).map(Zeroizing::new) else {
         return Vec::new();
     };
     serde_json::from_slice(&plaintext).unwrap_or_default()

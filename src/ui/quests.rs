@@ -153,16 +153,34 @@ fn build_row(
     account_key: &str,
     quest: &QuestView,
     lang: Lang,
-) -> (adw::ActionRow, QuestRowWidgets) {
-    let subtitle = summary(quest, lang);
-    let row = adw::ActionRow::builder()
-        .title(escape(&quest.name))
-        .subtitle(escape(&subtitle))
-        .build();
-    row.add_prefix(&gtk::Image::from_icon_name(icon_for(quest)));
+) -> (gtk::ListBoxRow, QuestRowWidgets) {
+    let row = gtk::ListBoxRow::new();
     row.set_activatable(false);
-    row.set_title_lines(1);
-    row.set_subtitle_lines(1);
+    row.set_selectable(false);
+
+    let icon = gtk::Image::from_icon_name(icon_for(quest));
+    icon.set_valign(gtk::Align::Center);
+
+    let title_label = gtk::Label::new(Some(&quest.name));
+    title_label.set_xalign(0.0);
+    title_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    title_label.set_single_line_mode(true);
+
+    let subtitle_label = gtk::Label::new(Some(&summary(quest, lang)));
+    subtitle_label.set_xalign(0.0);
+    subtitle_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    subtitle_label.set_single_line_mode(true);
+    subtitle_label.add_css_class("caption");
+    subtitle_label.add_css_class("dim-label");
+
+    let text_box = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(2)
+        .hexpand(true)
+        .valign(gtk::Align::Center)
+        .build();
+    text_box.append(&title_label);
+    text_box.append(&subtitle_label);
 
     let progress = gtk::ProgressBar::new();
     progress.set_fraction(quest.progress_ratio());
@@ -242,17 +260,28 @@ fn build_row(
         status_area.append(&action_slot);
     }
 
-    let boxed = gtk::Box::builder()
+    let right_box = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(design::SPACE_SM)
-        .margin_start(design::SPACE_SM)
-        .margin_end(design::SPACE_XS)
+        .hexpand(false)
         .valign(gtk::Align::Center)
         .build();
-    boxed.append(&progress);
-    boxed.append(&status_area);
+    right_box.append(&progress);
+    right_box.append(&status_area);
 
-    row.add_suffix(&boxed);
+    let container = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(design::SPACE_SM)
+        .margin_top(10)
+        .margin_bottom(10)
+        .margin_start(14)
+        .margin_end(14)
+        .build();
+    container.append(&icon);
+    container.append(&text_box);
+    container.append(&right_box);
+    row.set_child(Some(&container));
+
     let widgets = QuestRowWidgets {
         state: quest.state,
         progress,

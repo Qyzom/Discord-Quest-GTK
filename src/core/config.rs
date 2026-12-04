@@ -80,6 +80,12 @@ pub struct Settings {
     pub language: Lang,
     /// Adwaita color scheme preference (`system` / `light` / `dark`).
     pub color_scheme: ColorScheme,
+    /// Hide window to system tray instead of quitting on close.
+    pub minimize_to_tray: bool,
+    /// Start hidden in the system tray.
+    pub start_minimized: bool,
+    /// Create/remove XDG autostart desktop entry.
+    pub autostart: bool,
 }
 
 impl Default for Settings {
@@ -90,8 +96,11 @@ impl Default for Settings {
             auto_complete: true,
             claim_rewards: true,
             realistic_pacing: true,
-            language: Lang::from_system(),
+            language: Lang::En,
             color_scheme: ColorScheme::System,
+            minimize_to_tray: true,
+            start_minimized: false,
+            autostart: false,
         }
     }
 }
@@ -117,6 +126,38 @@ impl Settings {
         set_private_permissions(&temporary)?;
         fs::rename(&temporary, &target)?;
         Ok(())
+    }
+
+    /// Creates or removes `~/.config/autostart/io.github.qyzom.DiscordQuestGtk.desktop`.
+    pub fn sync_autostart(&self) -> io::Result<()> {
+        let dir = config_home().join("autostart");
+        let path = dir.join("io.github.qyzom.DiscordQuestGtk.desktop");
+        if !self.autostart {
+            if path.exists() {
+                fs::remove_file(path)?;
+            }
+            return Ok(());
+        }
+        fs::create_dir_all(&dir)?;
+        let exe = std::env::current_exe()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| "discord-quest-gtk".to_string());
+        let exec_line = if self.start_minimized {
+            format!("{exe} --minimized")
+        } else {
+            exe
+        };
+        let content = format!(
+            "[Desktop Entry]\n\
+             Type=Application\n\
+             Name=Discord Quest GTK\n\
+             Comment=Native GTK4 / Libadwaita Discord Quest manager\n\
+             Exec={exec_line}\n\
+             Icon=io.github.qyzom.DiscordQuestGtk\n\
+             Terminal=false\n\
+             X-GNOME-Autostart-enabled=true\n"
+        );
+        fs::write(path, content)
     }
 }
 

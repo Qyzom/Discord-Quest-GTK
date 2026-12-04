@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Lang {
-    #[default]
     Ru,
+    #[default]
     En,
 }
 
@@ -21,10 +21,8 @@ impl Lang {
             .to_ascii_lowercase();
         if env.starts_with("ru") {
             Self::Ru
-        } else if env.starts_with("en") {
-            Self::En
         } else {
-            Self::Ru
+            Self::En
         }
     }
 
@@ -556,6 +554,58 @@ pub fn settings_about_title(lang: Lang) -> &'static str {
 
 pub fn settings_version_title(lang: Lang) -> &'static str {
     pick(lang, "Версия и лицензия", "Version & License")
+}
+
+pub fn settings_tray_title(lang: Lang) -> &'static str {
+    pick(lang, "Системный трей и автозапуск", "System Tray & Autostart")
+}
+
+pub fn settings_minimize_tray_title(lang: Lang) -> &'static str {
+    pick(lang, "Сворачивать в трей при закрытии", "Minimize to tray on close")
+}
+
+pub fn settings_minimize_tray_sub(lang: Lang) -> &'static str {
+    pick(
+        lang,
+        "Закрытие окна скрывает приложение в системный трей",
+        "Closing the window keeps the app running in the system tray",
+    )
+}
+
+pub fn settings_start_minimized_title(lang: Lang) -> &'static str {
+    pick(lang, "Запускать свёрнутым в трей", "Start minimized to tray")
+}
+
+pub fn settings_start_minimized_sub(lang: Lang) -> &'static str {
+    pick(
+        lang,
+        "Не показывать главное окно при старте",
+        "Hide the main window on startup",
+    )
+}
+
+pub fn settings_autostart_title(lang: Lang) -> &'static str {
+    pick(lang, "Автозапуск при входе", "Launch on login")
+}
+
+pub fn settings_autostart_sub(lang: Lang) -> &'static str {
+    pick(
+        lang,
+        "Создаёт desktop-файл в ~/.config/autostart",
+        "Creates an autostart entry in ~/.config/autostart",
+    )
+}
+
+pub fn tray_show_hide(lang: Lang) -> &'static str {
+    pick(lang, "Показать / Скрыть", "Show / Hide")
+}
+
+pub fn tray_run_quests(lang: Lang) -> &'static str {
+    pick(lang, "Выполнить квесты", "Run Quests")
+}
+
+pub fn tray_quit(lang: Lang) -> &'static str {
+    pick(lang, "Выход", "Quit")
 }
 
 pub fn log_empty_title(lang: Lang) -> &'static str {

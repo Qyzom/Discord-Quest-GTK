@@ -53,7 +53,9 @@
 
 ### Screenshots
 
-![Quests page with live progress](assets/screenshots/quests.png)
+| Quests | Accounts | Settings |
+| :---: | :---: | :---: |
+| ![Quests](assets/screenshots/quests.png) | ![Accounts](assets/screenshots/accounts.png) | ![Settings](assets/screenshots/settings.png) |
 
 ---
 
@@ -104,5 +106,6 @@ src/
     ├── quests.rs    # Quest cards, filtering, incremental progress updates
     ├── accounts.rs  # Account & client cards
     ├── log.rs       # Diagnostic log panel
-    └── settings.rs  # Preferences & About dialog
+    ├── settings.rs  # Preferences, tray/autostart toggles & About dialog
+    └── tray.rs      # System tray (StatusNotifierItem via ksni)
 ```

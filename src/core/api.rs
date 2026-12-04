@@ -429,6 +429,16 @@ pub fn verify(token: &SecretToken) -> Result<Identity, ApiError> {
     DiscordApi::new(token.clone())?.verify()
 }
 
+/// Downloads a user's avatar image bytes from Discord CDN.
+pub fn fetch_avatar(url: &str) -> Option<Vec<u8>> {
+    let client = Client::builder().timeout(Duration::from_secs(8)).build().ok()?;
+    let resp = client.get(url).send().ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    resp.bytes().ok().map(|b| b.to_vec())
+}
+
 fn super_properties() -> String {
     let payload = format!(
         "{{\"os\":\"Linux\",\"browser\":\"Discord Client\",\"device\":\"\",\

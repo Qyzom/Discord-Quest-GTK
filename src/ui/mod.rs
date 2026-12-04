@@ -56,7 +56,7 @@ pub(crate) fn escape(text: &str) -> String {
 }
 
 pub fn run() {
-    glib::set_application_name("QQests");
+    glib::set_application_name("QQuests");
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_startup(|_| {
         let _ = adw::init();
@@ -98,6 +98,7 @@ pub enum Event {
     Verified {
         key: String,
         working_token: Option<SecretToken>,
+        avatar: Option<Vec<u8>>,
         result: Result<Identity, ApiError>,
     },
     VerifyDone,
@@ -135,6 +136,7 @@ pub struct State {
     log_panel: log::LogPanel,
     settings: Rc<RefCell<Settings>>,
     accounts: RefCell<Vec<Account>>,
+    avatars: RefCell<HashMap<String, Vec<u8>>>,
     clients: RefCell<Vec<ClientScan>>,
     quests: RefCell<Vec<quests::AccountQuests>>,
     quest_rows: quests::RowMap,
@@ -278,6 +280,7 @@ fn build(app: &adw::Application) {
         log_panel,
         settings: Rc::new(RefCell::new(settings)),
         accounts: RefCell::new(Vec::new()),
+        avatars: RefCell::new(HashMap::new()),
         clients: RefCell::new(Vec::new()),
         quests: RefCell::new(Vec::new()),
         quest_rows: RefCell::new(HashMap::new()),
@@ -340,7 +343,7 @@ fn build(app: &adw::Application) {
     }
 
     let header = adw::HeaderBar::new();
-    let brand = gtk::Label::new(Some("QQests"));
+    let brand = gtk::Label::new(Some("QQuests"));
     brand.add_css_class("heading");
     brand.set_margin_start(design::SPACE_XS);
     header.pack_start(&brand);
@@ -359,10 +362,10 @@ fn build(app: &adw::Application) {
     let status_bar = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(design::SPACE_XS)
-        .margin_start(design::SPACE_SM)
-        .margin_end(design::SPACE_SM)
-        .margin_top(design::SPACE_XS)
-        .margin_bottom(design::SPACE_XS)
+        .margin_start(design::SPACE_MD)
+        .margin_end(design::SPACE_MD)
+        .margin_top(8)
+        .margin_bottom(8)
         .build();
     status_bar.append(&state.spinner);
     status_bar.append(&state.status_label);
@@ -407,18 +410,23 @@ fn build_quests_controls(state: &Rc<State>) {
 
     let quests_list = state.quests.borrow();
     if quests_list.len() > 1 {
-        let mut labels = vec![i18n::filter_all_accounts(lang).to_string()];
-        let mut keys: Vec<Option<String>> = vec![None];
+        let mut labels = Vec::with_capacity(quests_list.len());
+        let mut keys = Vec::with_capacity(quests_list.len());
         for acc in quests_list.iter() {
             labels.push(acc.name.clone());
-            keys.push(Some(acc.key.clone()));
+            keys.push(acc.key.clone());
+        }
+        if state.selected_account.borrow().is_none() {
+            if let Some(first) = keys.first() {
+                *state.selected_account.borrow_mut() = Some(first.clone());
+            }
         }
         let str_refs: Vec<&str> = labels.iter().map(|s| s.as_str()).collect();
         let acc_model = gtk::StringList::new(&str_refs);
         let current_key = state.selected_account.borrow().clone();
         let selected_idx = keys
             .iter()
-            .position(|k| *k == current_key)
+            .position(|k| Some(k) == current_key.as_ref())
             .unwrap_or(0) as u32;
         let acc_row = adw::ComboRow::builder()
             .title(i18n::account_label(lang))
@@ -429,9 +437,10 @@ fn build_quests_controls(state: &Rc<State>) {
             let state = state.clone();
             acc_row.connect_selected_notify(move |row| {
                 let idx = row.selected() as usize;
-                let key = keys.get(idx).cloned().flatten();
-                *state.selected_account.borrow_mut() = key;
-                quests::render(&state);
+                if let Some(key) = keys.get(idx).cloned() {
+                    *state.selected_account.borrow_mut() = Some(key);
+                    quests::render(&state);
+                }
             });
         }
         controls.add(&acc_row);
@@ -546,10 +555,16 @@ fn spawn_worker(commands: Receiver<Command>, events: Sender<Event>) {
                                     }
                                 }
                             }
+                            let avatar = result
+                                .as_ref()
+                                .ok()
+                                .and_then(|id| id.avatar_url())
+                                .and_then(|url| crate::core::api::fetch_avatar(&url));
                             if events
                                 .send(Event::Verified {
                                     key: job.key,
                                     working_token,
+                                    avatar,
                                     result,
                                 })
                                 .is_err()
@@ -908,8 +923,12 @@ impl State {
             Event::Verified {
                 key,
                 working_token,
+                avatar,
                 result,
             } => {
+                if let Some(bytes) = avatar {
+                    self.avatars.borrow_mut().insert(key.clone(), bytes);
+                }
                 let who = {
                     let mut accounts = self.accounts.borrow_mut();
                     let Some(account) = accounts.iter_mut().find(|account| account.key == key)

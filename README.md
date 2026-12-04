@@ -2,12 +2,12 @@
 
 <img src="assets/icons/discord-quest-gtk.svg" alt="Discord-Quest-GTK Logo" width="96" />
 
-# QQests (Discord-Quest-GTK)
+# QQuests (Discord-Quest-GTK)
 
 **Native Linux Discord Quest manager and auto-completer.**  
 *Pure Rust • GTK4 + Libadwaita • REST quest engine • 7 languages (EN/RU/UK/DE/ES/FR/ZH) • Wayland & X11*
 
-[![Version](https://img.shields.io/badge/Version-v0.1.0-0ea5e9.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases)
+[![Version](https://img.shields.io/badge/Version-v0.1.1-0ea5e9.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-GTK4_%2B_Libadwaita-blueviolet.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
@@ -31,7 +31,11 @@
 
 ### Overview
 
-**Discord-Quest-GTK** is a lightweight, native Linux desktop application built in pure Rust with **GTK4** and **Libadwaita** (following GNOME Human Interface Guidelines) to browse, enroll in, and complete Discord Quests without downloading massive game binaries or running Electron/browser wrappers.
+**QQuests** is a lightweight, native Linux desktop application built in pure Rust with **GTK4** and **Libadwaita** (following GNOME Human Interface Guidelines) to browse, enroll in, and complete Discord Quests without downloading massive game binaries or running Electron/browser wrappers.
+
+<div align="center">
+  <img src="assets/screenshots/quests.png" alt="QQuests Main Window" width="820" />
+</div>
 
 ---
 

@@ -69,6 +69,8 @@ pub fn render(state: &Rc<State>) {
             if &account.key != only_key {
                 continue;
             }
+        } else if accounts.len() > 1 && accounts.first().is_some_and(|first| first.key != account.key) {
+            continue;
         }
         let filtered: Vec<&QuestView> = account
             .quests
@@ -168,57 +170,76 @@ fn build_row(
     progress.set_valign(gtk::Align::Center);
     progress.set_show_text(false);
 
+    let status_area = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(design::SPACE_XS)
+        .valign(gtk::Align::Center)
+        .width_request(146)
+        .build();
+
     let badge = design::badge_label(
         i18n::state_label(lang, quest.state),
         state_tone(quest.state),
     );
+
     if quest.state == QuestState::Claimed {
         badge.add_css_class("heading");
         badge.add_css_class("dim-label");
         badge.add_css_class("card");
+        badge.set_hexpand(true);
+        badge.set_xalign(0.5);
         badge.set_margin_top(2);
         badge.set_margin_bottom(2);
-    } else if quest.state == QuestState::Completed {
-        badge.add_css_class("heading");
-    }
-    badge.set_width_chars(10);
-    badge.set_xalign(0.5);
-
-    // Fixed-width action slot so every progress bar aligns vertically regardless
-    // of whether the row has a Run/Claim button or not.
-    let action_slot = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .halign(gtk::Align::Center)
-        .valign(gtk::Align::Center)
-        .width_request(34)
-        .build();
-
-    if quest.state == QuestState::Available && !state.runs.borrow().contains_key(account_key) {
-        let play = gtk::Button::from_icon_name("media-playback-start-symbolic");
-        play.add_css_class("flat");
-        play.set_tooltip_text(Some(i18n::tooltip_run_single(lang)));
-        {
-            let state = state.clone();
-            let key = account_key.to_string();
-            let id = quest.id.clone();
-            play.connect_clicked(move |_| {
-                state.start_quests(Some(key.clone()), Some(id.clone()), true);
-            });
+        status_area.append(&badge);
+    } else {
+        badge.set_hexpand(true);
+        badge.set_xalign(0.0);
+        if matches!(quest.state, QuestState::Completed | QuestState::Running) {
+            badge.add_css_class("heading");
         }
-        action_slot.append(&play);
-    } else if quest.state == QuestState::Completed && !quest.claimed {
-        let claim = gtk::Button::from_icon_name("object-select-symbolic");
-        claim.add_css_class("flat");
-        claim.set_tooltip_text(Some(i18n::tooltip_claim_reward(lang)));
+        status_area.append(&badge);
+
+        let action_slot = gtk::Box::builder()
+            .orientation(gtk::Orientation::Horizontal)
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Center)
+            .width_request(34)
+            .build();
+
+        if quest.state == QuestState::Running {
+            let spinner = gtk::Spinner::new();
+            spinner.start();
+            action_slot.append(&spinner);
+        } else if quest.state == QuestState::Available
+            && !state.runs.borrow().contains_key(account_key)
         {
-            let state = state.clone();
-            let key = account_key.to_string();
-            let id = quest.id.clone();
-            claim.connect_clicked(move |_| {
-                state.claim_quest(&key, &id);
-            });
+            let play = gtk::Button::from_icon_name("media-playback-start-symbolic");
+            play.add_css_class("flat");
+            play.set_tooltip_text(Some(i18n::tooltip_run_single(lang)));
+            {
+                let state = state.clone();
+                let key = account_key.to_string();
+                let id = quest.id.clone();
+                play.connect_clicked(move |_| {
+                    state.start_quests(Some(key.clone()), Some(id.clone()), true);
+                });
+            }
+            action_slot.append(&play);
+        } else if quest.state == QuestState::Completed && !quest.claimed {
+            let claim = gtk::Button::from_icon_name("object-select-symbolic");
+            claim.add_css_class("flat");
+            claim.set_tooltip_text(Some(i18n::tooltip_claim_reward(lang)));
+            {
+                let state = state.clone();
+                let key = account_key.to_string();
+                let id = quest.id.clone();
+                claim.connect_clicked(move |_| {
+                    state.claim_quest(&key, &id);
+                });
+            }
+            action_slot.append(&claim);
         }
-        action_slot.append(&claim);
+        status_area.append(&action_slot);
     }
 
     let boxed = gtk::Box::builder()
@@ -229,8 +250,7 @@ fn build_row(
         .valign(gtk::Align::Center)
         .build();
     boxed.append(&progress);
-    boxed.append(&badge);
-    boxed.append(&action_slot);
+    boxed.append(&status_area);
 
     row.add_suffix(&boxed);
     let widgets = QuestRowWidgets {

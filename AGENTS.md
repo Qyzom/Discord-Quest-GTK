@@ -6,6 +6,11 @@ Technical architecture memo and maintenance guide for **Discord-Quest-GTK**, a n
 
 ## Version Changelog
 
+- **v0.1.1 (QQuests UI polish, i18n, tray & multi-account fixes, released)**:
+  - **Rebranded shell (`QQuests`):** Icon-free text tabs, single header `Refresh` button, inline `About` rows in Settings, bounded internal Log scroll with `100`/`250`/`500` line limit, and real Discord CDN avatars in `Accounts` (no placeholder initials).
+  - **7-language live i18n (`core/i18n.rs`):** English default + Russian, Ukrainian, German, Spanish, French, Simplified Chinese with instant switching.
+  - **System tray & autostart (`ui/tray.rs`, `core/config.rs`):** StatusNotifierItem via `ksni`, minimize-to-tray on close, `--minimized` / start minimized, and XDG autostart `.desktop` sync.
+  - **Token & antifraud hardening:** Odd+even UTF-16LE LevelDB scanning, `fallback_tokens` retry on `401`, immediate stop on `questAccessSuspendedUntil` / `questEnrollmentBlockedUntil`, and aligned single-account Quests view with running spinner.
 - **v0.1.0 (discovery + autonomous quests, implemented)**:
   - **Native GTK4 / Libadwaita shell:** `AdwApplicationWindow`, `AdwViewStack` with `Аккаунты` / `Журнал` / `Настройки`, `AdwPreferencesGroup` cards, `AdwAvatar`, status bar with a spinner, `AdwAboutDialog`.
   - **Multi-client token discovery:** native XDG, Flatpak (`~/.var/app/*/config/*`), Snap (`~/snap/*/current/.config/*`), known clients plus a `*cord` heuristic. LevelDB tables are parsed in UTF-8 and UTF-16LE, the account id is decoded from the token, duplicate sessions are merged into one account with several sources.
@@ -105,3 +110,8 @@ Planned but absent: `core/spoof.rs`, `core/cdp.rs`, `ui/spoofer.rs`, `packaging/
    cargo clippy --all-targets -- -D warnings
    cargo test
    ```
+7. **README & Release Conventions (following `TheLongDrive-ModLoader-Linux`):**
+   - Centered header with SVG logo, concise tagline, and version/license/platform shields.
+   - Prominent `[!CAUTION]` disclaimer explaining Discord ToS enforcement and limitations honestly.
+   - Hero main-window screenshot right below **Overview**, followed by a 3-column tab gallery (`quests.png`, `accounts.png`, `settings.png`) generated with `XDG_CONFIG_HOME=/tmp/dqgtk-shot-cfg` (English default).
+   - Every release (`vX.Y.Z`) bumps `Cargo.toml`, updates the `Version` badge in `README.md` and the changelog in `AGENTS.md`, creates an annotated git tag, and publishes a release binary + changelog on GitHub.

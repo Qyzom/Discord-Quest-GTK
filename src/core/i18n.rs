@@ -109,7 +109,7 @@ fn t<'a>(
 }
 
 pub fn app_title(_lang: Lang) -> &'static str {
-    "QQests"
+    "QQuests"
 }
 
 pub fn tab_quests(lang: Lang) -> &'static str {

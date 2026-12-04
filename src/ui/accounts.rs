@@ -76,11 +76,14 @@ fn build_account_row(
         .subtitle(&subtitle)
         .build();
 
-    let avatar = match &account.identity {
-        Some(_) => adw::Avatar::new(design::AVATAR_SIZE, Some(&account.initials()), true),
-        None => adw::Avatar::new(design::AVATAR_SIZE, None, false),
-    };
-    row.add_prefix(&avatar);
+    if let Some(bytes) = state.avatars.borrow().get(&account.key) {
+        let gbytes = glib::Bytes::from_owned(bytes.clone());
+        if let Ok(texture) = gtk::gdk::Texture::from_bytes(&gbytes) {
+            let avatar = adw::Avatar::new(design::AVATAR_SIZE, None, false);
+            avatar.set_custom_image(Some(&texture));
+            row.add_prefix(&avatar);
+        }
+    }
 
     let badge = design::badge_label(
         i18n::verify_badge(lang, account.verification),

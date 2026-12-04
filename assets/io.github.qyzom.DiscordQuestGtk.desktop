@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=Discord Quest GTK
+Name=QQuests
 Comment=Native GTK4 / Libadwaita Discord Quest manager
 Exec=discord-quest-gtk
 Icon=io.github.qyzom.DiscordQuestGtk

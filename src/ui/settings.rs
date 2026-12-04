@@ -275,7 +275,7 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
 
     let version_row = adw::ActionRow::builder()
         .title(escape(i18n::settings_version_title(lang)))
-        .subtitle(escape(&format!("QQests {} · MIT", env!("CARGO_PKG_VERSION"))))
+        .subtitle(escape(&format!("QQuests {} · MIT", env!("CARGO_PKG_VERSION"))))
         .build();
     version_row.add_prefix(&gtk::Image::from_icon_name("help-about-symbolic"));
     version_row.set_activatable(false);

@@ -1,6 +1,6 @@
 [package]
 name = "discord-quest-gtk"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.82"
 description = "Native GTK4 / Libadwaita Discord Quest manager and auto-completer"

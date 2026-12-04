@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Discord Quest GTK
+Comment=Native GTK4 / Libadwaita Discord Quest manager
+Exec=discord-quest-gtk
+Icon=io.github.qyzom.DiscordQuestGtk
+Terminal=false
+Type=Application
+Categories=Utility;Network;GTK;
+StartupNotify=true

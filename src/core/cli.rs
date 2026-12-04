@@ -14,6 +14,24 @@ use crate::core::engine::{self, EngineEvent, Pacing, QuestState, QuestView, RunC
 use crate::core::quest::Strategy;
 use crate::core::token::{self, Account};
 
+pub fn print_help() {
+    println!(
+        "Discord-Quest-GTK {}\n\n\
+         Использование:\n  \
+           discord-quest-gtk [ОПЦИИ]\n\n\
+         Опции:\n  \
+           --scan              Найти профили клиентов и токены локально\n  \
+           --verify            Проверить найденные токены через GET /users/@me\n  \
+           --quests            Показать доступные квесты для найденных аккаунтов\n  \
+           --run-quests        Выполнить доступные квесты в терминале\n  \
+           --only <QUEST_ID>   Выполнить только указанный квест\n  \
+           --fast              Фиксированный темп без случайных пауз\n  \
+           -h, --help          Показать эту справку\n  \
+           -V, --version       Показать версию",
+        env!("CARGO_PKG_VERSION")
+    );
+}
+
 pub fn run_scan() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let verify = args.iter().any(|arg| arg == "--verify");

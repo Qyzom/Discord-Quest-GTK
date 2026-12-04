@@ -131,6 +131,7 @@ pub struct QuestView {
     pub task_name: String,
     pub task_label: String,
     pub strategy: Strategy,
+    pub is_count_based: bool,
     pub target: f64,
     pub value: f64,
     pub reward: Option<String>,
@@ -160,11 +161,27 @@ impl QuestView {
         }
         let done = self.value.max(0.0).round() as i64;
         let total = self.target.round() as i64;
-        format!("{done} / {total}")
+        if self.is_count_based {
+            format!("{done} / {total}")
+        } else {
+            format!("{} / {}", format_duration(done), format_duration(total))
+        }
     }
 
     pub fn expires_in(&self) -> Option<i64> {
         parse_rfc3339(&self.expires_at).map(|expires| expires - now_epoch())
+    }
+}
+
+fn format_duration(seconds: i64) -> String {
+    let secs = seconds.max(0);
+    let hours = secs / 3600;
+    let mins = (secs % 3600) / 60;
+    let rem = secs % 60;
+    if hours > 0 {
+        format!("{hours}:{mins:02}:{rem:02}")
+    } else {
+        format!("{mins:02}:{rem:02}")
     }
 }
 
@@ -199,6 +216,84 @@ pub struct RunConfig {
     pub stop: Arc<AtomicBool>,
 }
 
+/// Fetches and builds the quest list for one account without starting any task.
+pub fn fetch_quests_snapshot(token: &SecretToken) -> Result<Vec<QuestView>, ApiError> {
+    let api = DiscordApi::new(token.clone())?;
+    let feed = api.fetch_quests()?;
+    let mut jobs = build_jobs(&feed.quests, None);
+    sort_jobs(&mut jobs);
+    Ok(jobs.into_iter().map(|job| job.view).collect())
+}
+
+/// Claims a single completed quest reward and emits a progress update + log.
+pub fn claim_quest(
+    token: &SecretToken,
+    account_key: &str,
+    quest_id: &str,
+    display_name: &str,
+    emit: impl Fn(EngineEvent) + Send + 'static,
+) {
+    let emit = Arc::new(emit);
+    let api = match DiscordApi::new(token.clone()) {
+        Ok(api) => api,
+        Err(error) => {
+            emit(EngineEvent::Log(error.log_entry(display_name)));
+            return;
+        }
+    };
+    let feed = match api.fetch_quests() {
+        Ok(feed) => feed,
+        Err(error) => {
+            emit(EngineEvent::Log(error.log_entry(display_name)));
+            return;
+        }
+    };
+    let Some(quest) = feed.quests.iter().find(|q| q.id == quest_id) else {
+        emit(EngineEvent::Log(LogEntry::warn(format!(
+            "{display_name}: квест не найден в ленте"
+        ))));
+        return;
+    };
+    let mut job = Job::new(quest);
+    claim(&api, &mut job, display_name, &emit);
+    emit(EngineEvent::Progress {
+        account_key: account_key.to_string(),
+        quest: Box::new(job.view),
+    });
+}
+
+fn build_jobs(quests: &[Quest], only_quest: Option<&str>) -> Vec<Job> {
+    quests
+        .iter()
+        .filter(|quest| !quest.preview)
+        // Expired quests cannot be started. A completed but unclaimed one still
+        // needs a pass so the reward can be collected after the deadline.
+        .filter(|quest| {
+            !quest.is_expired()
+                || quest
+                    .status()
+                    .is_some_and(|status| status.is_completed() && !status.is_claimed())
+        })
+        .filter(|quest| only_quest.is_none_or(|only| quest.id == only))
+        .map(Job::new)
+        .collect()
+}
+
+fn sort_jobs(jobs: &mut [Job]) {
+    jobs.sort_by_key(|job| {
+        let priority = match job.choice.as_ref().map(|choice| choice.strategy) {
+            Some(Strategy::Video) => 0,
+            Some(Strategy::Activity) => 1,
+            Some(Strategy::Desktop) => 2,
+            Some(Strategy::Stream) => 3,
+            Some(Strategy::Unsupported(_)) => 4,
+            None => 5,
+        };
+        let expires = parse_rfc3339(&job.quest.config.expires_at).unwrap_or(i64::MAX);
+        (priority, expires)
+    });
+}
+
 /// Runs every supported quest for one account, sequentially.
 ///
 /// Sequential is intentional: each token has its own rate limit, but a burst of
@@ -208,6 +303,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
     let who = config.display_name.clone();
     let stop = config.stop.clone();
     let emit = Arc::new(emit);
+    let single_mode = config.only_quest.is_some();
 
     let api = match DiscordApi::new(config.token.clone()) {
         Ok(api) => api,
@@ -246,39 +342,10 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         ))));
     }
 
-    let mut jobs: Vec<Job> = feed
-        .quests
-        .iter()
-        .filter(|quest| !quest.preview)
-        // Expired quests cannot be started. A completed but unclaimed one still
-        // needs a pass so the reward can be collected after the deadline.
-        .filter(|quest| {
-            !quest.is_expired()
-                || quest
-                    .status()
-                    .is_some_and(|status| status.is_completed() && !status.is_claimed())
-        })
-        .filter(|quest| {
-            config
-                .only_quest
-                .as_ref()
-                .is_none_or(|only| &quest.id == only)
-        })
-        .map(Job::new)
-        .collect();
-    jobs.sort_by_key(|job| {
-        let priority = match job.choice.as_ref().map(|choice| choice.strategy) {
-            Some(Strategy::Video) => 0,
-            Some(Strategy::Activity) => 1,
-            Some(Strategy::Desktop) => 2,
-            Some(Strategy::Unsupported(_)) => 3,
-            None => 4,
-        };
-        let expires = parse_rfc3339(&job.quest.config.expires_at).unwrap_or(i64::MAX);
-        (priority, expires)
-    });
+    let mut jobs = build_jobs(&feed.quests, config.only_quest.as_deref());
+    sort_jobs(&mut jobs);
 
-    emit_snapshot(&emit, &account_key, &jobs);
+    emit_jobs(&emit, &account_key, &jobs, single_mode);
     let supported = jobs
         .iter()
         .filter(|job| {
@@ -295,7 +362,8 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         jobs.len()
     ))));
 
-    let mut stream_key: Option<Result<String, ApiError>> = None;
+    let mut dm_stream_key: Option<Result<String, ApiError>> = None;
+    let mut guild_stream_key: Option<Result<String, ApiError>> = None;
     let user_id = config.user_id.clone();
     let pacing = config.pacing;
     let mut started_any = false;
@@ -334,7 +402,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         }
         started_any = true;
 
-        let (quest_id, task_name, target, application_id, strategy) = {
+        let (quest_id, task_name, target, application_id, strategy, is_count_based) = {
             let job = &jobs[index];
             let Some(choice) = job.choice.clone() else {
                 continue;
@@ -345,6 +413,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                 choice.target,
                 choice.application_id,
                 choice.strategy,
+                choice.is_count_based,
             )
         };
 
@@ -370,7 +439,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                     emit(EngineEvent::Log(
                         error.log_entry(&format!("{who}: «{}»", jobs[index].view.name)),
                     ));
-                    emit_snapshot(&emit, &account_key, &jobs);
+                    emit_jobs(&emit, &account_key, &jobs, single_mode);
                     continue;
                 }
             }
@@ -383,16 +452,17 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                     break;
                 }
                 claim(&api, &mut jobs[index], &who, &emit);
-                emit_snapshot(&emit, &account_key, &jobs);
+                emit_jobs(&emit, &account_key, &jobs, single_mode);
             }
             continue;
         }
 
         jobs[index].view.state = QuestState::Running;
         jobs[index].view.detail = None;
-        emit_snapshot(&emit, &account_key, &jobs);
+        emit_jobs(&emit, &account_key, &jobs, single_mode);
+        let goal_unit = if is_count_based { "шт." } else { "с" };
         emit(EngineEvent::Log(LogEntry::info(format!(
-            "{who}: выполняю «{}» ({}, {} с)",
+            "{who}: выполняю «{}» ({}, {} {goal_unit})",
             jobs[index].view.name,
             strategy.label(),
             target.round() as i64
@@ -409,11 +479,17 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                 &account_key,
                 &mut jobs[index],
             ),
-            Strategy::Desktop | Strategy::Activity => {
-                if stream_key.is_none() {
-                    stream_key = Some(api.stream_key(&user_id));
+            Strategy::Desktop | Strategy::Activity | Strategy::Stream => {
+                let prefer_guild = strategy == Strategy::Stream;
+                let cached = if prefer_guild {
+                    &mut guild_stream_key
+                } else {
+                    &mut dm_stream_key
+                };
+                if cached.is_none() {
+                    *cached = Some(api.stream_key_for(&user_id, prefer_guild));
                 }
-                match stream_key.as_ref().and_then(|key| key.as_ref().ok()) {
+                match cached.as_ref().and_then(|key| key.as_ref().ok()) {
                     Some(key) => run_heartbeat(
                         &api,
                         &quest_id,
@@ -428,7 +504,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                         &mut jobs[index],
                     ),
                     None => {
-                        let detail = stream_key
+                        let detail = cached
                             .as_ref()
                             .and_then(|key| key.as_ref().err())
                             .map(|error| error.message())
@@ -473,10 +549,10 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
             claim(&api, &mut jobs[index], &who, &emit);
         }
 
-        emit_snapshot(&emit, &account_key, &jobs);
+        emit_jobs(&emit, &account_key, &jobs, single_mode);
     }
 
-    emit_snapshot(&emit, &account_key, &jobs);
+    emit_jobs(&emit, &account_key, &jobs, single_mode);
     emit(EngineEvent::Log(LogEntry::success(format!(
         "{who}: проход по квестам завершён"
     ))));
@@ -548,7 +624,6 @@ fn run_video(
     let mut value = job.quest.progress_value(task_name);
     let deadline = Instant::now() + Duration::from_secs(target.max(0.0) as u64) + GRACE;
     let mut failures = 0u32;
-    let mut last_emit = Instant::now();
 
     while value < target {
         if stop.load(Ordering::Relaxed) || Instant::now() > deadline {
@@ -558,8 +633,8 @@ fn run_video(
         if !sleep_interruptible(Duration::from_millis(tick), stop) {
             break;
         }
-        value = (value + tick as f64 / 1000.0).min(target);
-        match api.video_progress(quest_id, value) {
+        let next_value = (value + tick as f64 / 1000.0).min(target);
+        match api.video_progress(quest_id, next_value) {
             Ok(status) => {
                 failures = 0;
                 let server_value = status
@@ -572,21 +647,19 @@ fn run_video(
                         .progress
                         .get(task_name)
                         .is_some_and(|progress| progress.completed_at.is_some());
-                if server_value > value {
-                    value = server_value.min(target);
-                }
-                if completed {
-                    job.quest.user_status = Some(status);
-                    job.refresh();
-                    return Ok(());
+                value = next_value.max(server_value).min(target);
+                job.quest.user_status = Some(status);
+                job.refresh();
+                if !job.view.completed {
+                    job.view.state = QuestState::Running;
                 }
                 job.view.value = value;
-                if last_emit.elapsed() >= Duration::from_secs(10) {
-                    emit(EngineEvent::Progress {
-                        account_key: account_key.to_string(),
-                        quest: Box::new(job.view.clone()),
-                    });
-                    last_emit = Instant::now();
+                emit(EngineEvent::Progress {
+                    account_key: account_key.to_string(),
+                    quest: Box::new(job.view.clone()),
+                });
+                if completed {
+                    return Ok(());
                 }
             }
             Err(error) if error.retry_after().is_some() => {
@@ -611,18 +684,11 @@ fn run_video(
     // The last tick can land exactly on the target without Discord reporting
     // completion in the same response. Send one explicit target timestamp and
     // let the server settle the quest.
-    if value >= target {
+    if value >= target && !job.view.completed {
         match api.video_progress(quest_id, target) {
             Ok(status) => {
-                let completed = status.completed_at.is_some()
-                    || status
-                        .progress
-                        .get(task_name)
-                        .is_some_and(|progress| progress.completed_at.is_some());
-                if completed {
-                    job.quest.user_status = Some(status);
-                    job.refresh();
-                }
+                job.quest.user_status = Some(status);
+                job.refresh();
             }
             Err(error) => emit(EngineEvent::Log(error.log_entry(&job.view.name))),
         }
@@ -714,11 +780,25 @@ fn run_heartbeat(
     Ok(())
 }
 
-fn emit_snapshot(emit: &Arc<impl Fn(EngineEvent) + Send>, account_key: &str, jobs: &[Job]) {
-    emit(EngineEvent::Snapshot {
-        account_key: account_key.to_string(),
-        quests: jobs.iter().map(|job| job.view.clone()).collect(),
-    });
+fn emit_jobs(
+    emit: &Arc<impl Fn(EngineEvent) + Send>,
+    account_key: &str,
+    jobs: &[Job],
+    single_mode: bool,
+) {
+    if single_mode {
+        for job in jobs {
+            emit(EngineEvent::Progress {
+                account_key: account_key.to_string(),
+                quest: Box::new(job.view.clone()),
+            });
+        }
+    } else {
+        emit(EngineEvent::Snapshot {
+            account_key: account_key.to_string(),
+            quests: jobs.iter().map(|job| job.view.clone()).collect(),
+        });
+    }
 }
 
 /// Sleeps in short slices so a stop request is honoured quickly.
@@ -794,11 +874,12 @@ fn view_for(quest: &Quest, choice: Option<&TaskChoice>) -> QuestView {
     let claimed = status.is_some_and(|status| status.is_claimed());
     let expired = quest.is_expired();
 
-    let (task_name, task_label, strategy, target, value, detail) = match choice {
+    let (task_name, task_label, strategy, is_count_based, target, value, detail) = match choice {
         Some(choice) => (
             choice.name.clone(),
             choice.strategy.label().to_string(),
             choice.strategy,
+            choice.is_count_based,
             choice.target,
             quest.progress_value(&choice.name),
             match choice.strategy {
@@ -810,6 +891,7 @@ fn view_for(quest: &Quest, choice: Option<&TaskChoice>) -> QuestView {
             String::new(),
             "нет задач".to_string(),
             Strategy::Unsupported("в конфиге квеста нет задач"),
+            false,
             0.0,
             0.0,
             Some("в конфиге квеста нет задач".to_string()),
@@ -835,6 +917,7 @@ fn view_for(quest: &Quest, choice: Option<&TaskChoice>) -> QuestView {
         task_name,
         task_label,
         strategy,
+        is_count_based,
         target,
         value,
         reward: quest.reward_name(),

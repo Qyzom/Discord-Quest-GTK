@@ -1,11 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#6a9bff"/>
-      <stop offset="1" stop-color="#3b5bf0"/>
+      <stop offset="0%" stop-color="#6b77ff"/>
+      <stop offset="100%" stop-color="#404eed"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
-  <path d="M38 66l16 16 36-36" fill="none" stroke="#ffffff" stroke-width="11"
+  <!-- GNOME HIG squircle base -->
+  <rect x="8" y="10" width="112" height="112" rx="28" fill="#23297a" opacity="0.35"/>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bg)"/>
+  <rect x="8" y="8" width="112" height="56" rx="28" fill="url(#shine)"/>
+  <!-- Quest star/sparkle + checkmark -->
+  <path d="M64 26l6.5 13.5L85 41.5 74.5 51.5 77 66 64 59 51 66l2.5-14.5L43 41.5l14.5-2z"
+        fill="#ffffff" opacity="0.95"/>
+  <path d="M40 84l14 14 34-34" fill="none" stroke="#ffffff" stroke-width="10"
         stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

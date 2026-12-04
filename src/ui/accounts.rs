@@ -1,23 +1,19 @@
-//! Account and client rows.
-//!
-//! Rows are rebuilt from [`State`] on every change. That is cheap for the handful
-//! of accounts a person has, and it keeps the whole view a pure function of the
-//! scanner output — no stale widgets to reconcile.
-//!
-//! Adwaita parses row titles and subtitles as Pango markup, so every string that
-//! can contain user or filesystem data goes through [`escape`] first.
+//! Account and client rows using GNOME HIG `AdwPreferencesGroup` cards.
 
 use std::rc::Rc;
 
 use adw::prelude::*;
 
+use crate::core::i18n::{self, Lang};
 use crate::core::token::{Account, ClientScan, Source, Verification};
+use crate::ui::design::{self, Tone};
 use crate::ui::{escape, State};
 
 pub fn render(state: &Rc<State>) {
-    clear(&state.accounts_box);
-    clear(&state.clients_box);
+    design::clear_box(&state.accounts_box);
+    design::clear_box(&state.clients_box);
 
+    let lang = state.lang();
     let accounts = state.accounts.borrow();
     let clients = state.clients.borrow();
     let show_paths = state.settings.borrow().show_paths;
@@ -28,40 +24,33 @@ pub fn render(state: &Rc<State>) {
 
     if !accounts.is_empty() {
         let group = adw::PreferencesGroup::builder()
-            .title("Аккаунты")
-            .description(
-                "Одна карточка на аккаунт. Токен читается с диска один раз и \
-                 остаётся в памяти процесса.",
-            )
+            .title(i18n::accounts_group_title(lang))
+            .description(i18n::accounts_group_desc(lang))
             .build();
         for account in accounts.iter() {
-            group.add(&build_account_row(state, account, show_paths));
+            group.add(&build_account_row(state, account, show_paths, lang));
         }
         state.accounts_box.append(&group);
     }
 
     if !clients.is_empty() {
         let group = adw::PreferencesGroup::builder()
-            .title("Клиенты Discord")
-            .description(format!(
-                "Проверено каталогов: {} · XDG-конфиг, Flatpak, Snap",
-                state.profiles_checked.get()
-            ))
+            .title(i18n::clients_group_title(lang))
+            .description(i18n::clients_group_desc(lang, state.profiles_checked.get()))
             .build();
         for client in clients.iter() {
-            group.add(&build_client_row(client, show_paths));
+            group.add(&build_client_row(client, show_paths, lang));
         }
         state.clients_box.append(&group);
     }
 }
 
-fn clear(container: &gtk::Box) {
-    while let Some(child) = container.first_child() {
-        container.remove(&child);
-    }
-}
-
-fn build_account_row(state: &Rc<State>, account: &Account, show_paths: bool) -> adw::ExpanderRow {
+fn build_account_row(
+    state: &Rc<State>,
+    account: &Account,
+    show_paths: bool,
+    lang: Lang,
+) -> adw::ExpanderRow {
     let title = escape(&account.display_name());
     let subtitle = escape(&subtitle_for_account(account, show_paths));
     let row = adw::ExpanderRow::builder()
@@ -69,27 +58,22 @@ fn build_account_row(state: &Rc<State>, account: &Account, show_paths: bool) -> 
         .subtitle(&subtitle)
         .build();
 
-    // AdwAvatar renders a single glyph, so only a real identity gets initials;
-    // an unidentified session gets the neutral person icon instead of one digit.
     let avatar = match &account.identity {
-        Some(_) => adw::Avatar::new(44, Some(&account.initials()), true),
-        None => adw::Avatar::new(44, None, false),
+        Some(_) => adw::Avatar::new(design::AVATAR_SIZE, Some(&account.initials()), true),
+        None => adw::Avatar::new(design::AVATAR_SIZE, None, false),
     };
     row.add_prefix(&avatar);
 
-    let (text, css) = badge(account.verification);
-    let badge = gtk::Label::new(Some(text));
-    badge.add_css_class(css);
-    badge.add_css_class("caption");
-    badge.set_valign(gtk::Align::Center);
+    let badge = design::badge_label(
+        i18n::verify_badge(lang, account.verification),
+        verify_tone(account.verification),
+    );
     row.add_suffix(&badge);
 
-    // A refresh glyph: a checkmark next to «недействителен» would read as a
-    // confirmation of the failure.
     let check = gtk::Button::from_icon_name("view-refresh-symbolic");
     check.add_css_class("flat");
     check.set_valign(gtk::Align::Center);
-    check.set_tooltip_text(Some("Проверить этот токен через Discord"));
+    check.set_tooltip_text(Some(i18n::tooltip_verify_account(lang)));
     {
         let state = state.clone();
         let key = account.key.clone();
@@ -101,12 +85,9 @@ fn build_account_row(state: &Rc<State>, account: &Account, show_paths: bool) -> 
         row.add_row(&build_source_row(source, show_paths));
     }
 
-    let token_subtitle = escape(&format!(
-        "в памяти · {} символов · на диск не пишется",
-        account.token.length()
-    ));
+    let token_subtitle = escape(&i18n::token_row_sub(lang, account.token.length()));
     let token_row = adw::ActionRow::builder()
-        .title("Токен")
+        .title(i18n::token_row_title(lang))
         .subtitle(&token_subtitle)
         .build();
     token_row.add_prefix(&gtk::Image::from_icon_name("dialog-password-symbolic"));
@@ -125,7 +106,7 @@ fn build_account_row(state: &Rc<State>, account: &Account, show_paths: bool) -> 
 
     if let Some(modified) = account.modified.and_then(format_system_time) {
         let modified_row = adw::ActionRow::builder()
-            .title("Профиль обновлён")
+            .title(i18n::profile_updated_title(lang))
             .subtitle(escape(&modified))
             .build();
         modified_row.add_prefix(&gtk::Image::from_icon_name("document-open-recent-symbolic"));
@@ -151,10 +132,10 @@ fn build_source_row(source: &Source, show_paths: bool) -> adw::ActionRow {
     row
 }
 
-fn build_client_row(client: &ClientScan, show_paths: bool) -> adw::ActionRow {
-    let mut details = vec![format!("токенов: {}", client.tokens)];
+fn build_client_row(client: &ClientScan, show_paths: bool, lang: Lang) -> adw::ActionRow {
+    let mut details = vec![i18n::client_tokens_count(lang, client.tokens)];
     if client.encrypted_hint && client.tokens == 0 {
-        details.push("значение зашифровано (нужен Secret Service)".to_string());
+        details.push(i18n::client_encrypted_hint(lang).to_string());
     }
     if show_paths {
         details.push(client.profile.display().to_string());
@@ -199,12 +180,12 @@ fn subtitle_for_account(account: &Account, show_paths: bool) -> String {
     parts.join(" · ")
 }
 
-fn badge(verification: Verification) -> (&'static str, &'static str) {
+fn verify_tone(verification: Verification) -> Tone {
     match verification {
-        Verification::Unknown => ("не проверен", "dim-label"),
-        Verification::Valid => ("подтверждён", "success"),
-        Verification::Invalid => ("недействителен", "error"),
-        Verification::Error => ("ошибка проверки", "warning"),
+        Verification::Unknown => Tone::Neutral,
+        Verification::Valid => Tone::Success,
+        Verification::Invalid => Tone::Error,
+        Verification::Error => Tone::Warning,
     }
 }
 

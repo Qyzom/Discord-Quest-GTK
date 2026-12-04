@@ -1,16 +1,42 @@
-//! Quests page: one card per account, one row per quest, live progress.
-//!
-//! The page is a pure function of [`State::quests`]: every engine snapshot
-//! rebuilds the rows. That is cheap for a few dozen quests and keeps the view
-//! from drifting out of sync with Discord.
+//! Quests page: clean HIG account groups, quest rows, filtering and live progress.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use adw::prelude::*;
 
 use crate::core::engine::{QuestState, QuestView};
+use crate::core::i18n::{self, Lang};
 use crate::core::quest::Strategy;
+use crate::ui::design::{self, Tone};
 use crate::ui::{escape, State};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum QuestFilter {
+    #[default]
+    All,
+    Available,
+    Completed,
+}
+
+impl QuestFilter {
+    pub fn from_index(index: u32) -> Self {
+        match index {
+            1 => Self::Available,
+            2 => Self::Completed,
+            _ => Self::All,
+        }
+    }
+
+    pub fn matches(self, state: QuestState) -> bool {
+        match self {
+            Self::All => true,
+            Self::Available => matches!(state, QuestState::Available | QuestState::Running),
+            Self::Completed => matches!(state, QuestState::Completed | QuestState::Claimed),
+        }
+    }
+}
 
 pub struct AccountQuests {
     pub key: String,
@@ -18,9 +44,20 @@ pub struct AccountQuests {
     pub quests: Vec<QuestView>,
 }
 
-pub fn render(state: &Rc<State>) {
-    clear(&state.quests_box);
+pub struct QuestRowWidgets {
+    pub state: QuestState,
+    pub progress: gtk::ProgressBar,
+    pub label: gtk::Label,
+}
 
+pub type RowMap = RefCell<HashMap<(String, String), QuestRowWidgets>>;
+
+pub fn render(state: &Rc<State>) {
+    design::clear_box(&state.quests_box);
+    state.quest_rows.borrow_mut().clear();
+
+    let lang = state.lang();
+    let filter = state.quest_filter.get();
     let accounts = state.quests.borrow();
     let total: usize = accounts.iter().map(|account| account.quests.len()).sum();
     state
@@ -28,29 +65,42 @@ pub fn render(state: &Rc<State>) {
         .set_visible(total == 0 && !state.busy.get());
 
     for account in accounts.iter() {
-        if account.quests.is_empty() {
+        let filtered: Vec<&QuestView> = account
+            .quests
+            .iter()
+            .filter(|q| filter.matches(q.state))
+            .collect();
+        if filtered.is_empty() {
             continue;
         }
+
         let available = account
             .quests
             .iter()
             .filter(|quest| matches!(quest.state, QuestState::Available | QuestState::Running))
             .count();
+
         let group = adw::PreferencesGroup::builder()
             .title(escape(&account.name))
-            .description(escape(&format!(
-                "{} квестов · доступно сейчас: {available}",
-                account.quests.len()
+            .description(escape(&i18n::account_quests_desc(
+                lang,
+                account.quests.len(),
+                available,
             )))
             .build();
 
         let running = state.runs.borrow().contains_key(&account.key);
         let action = gtk::Button::with_label(if running {
-            "Остановить"
+            i18n::btn_stop(lang)
         } else {
-            "Выполнить"
+            i18n::btn_run(lang)
         });
         action.add_css_class("pill");
+        if running {
+            action.add_css_class("destructive-action");
+        } else if available > 0 {
+            action.add_css_class("suggested-action");
+        }
         action.set_valign(gtk::Align::Center);
         {
             let state = state.clone();
@@ -65,41 +115,69 @@ pub fn render(state: &Rc<State>) {
         }
         group.set_header_suffix(Some(&action));
 
-        for quest in &account.quests {
-            group.add(&build_row(state, &account.key, quest));
+        for quest in filtered {
+            let (row, widgets) = build_row(state, &account.key, quest, lang);
+            state
+                .quest_rows
+                .borrow_mut()
+                .insert((account.key.clone(), quest.id.clone()), widgets);
+            group.add(&row);
         }
         state.quests_box.append(&group);
     }
 }
 
-fn build_row(state: &Rc<State>, account_key: &str, quest: &QuestView) -> adw::ActionRow {
-    let subtitle = summary(quest);
+/// Updates progress in place when the quest's state is unchanged; returns `false`
+/// when a state transition occurred and a full `render` is needed.
+pub fn update_progress(state: &Rc<State>, account_key: &str, quest: &QuestView) -> bool {
+    let rows = state.quest_rows.borrow();
+    let Some(widgets) = rows.get(&(account_key.to_string(), quest.id.clone())) else {
+        return false;
+    };
+    if widgets.state != quest.state {
+        return false;
+    }
+    widgets.progress.set_fraction(quest.progress_ratio());
+    widgets.label.set_label(&quest.progress_text());
+    true
+}
+
+fn build_row(
+    state: &Rc<State>,
+    account_key: &str,
+    quest: &QuestView,
+    lang: Lang,
+) -> (adw::ActionRow, QuestRowWidgets) {
+    let subtitle = summary(quest, lang);
     let row = adw::ActionRow::builder()
         .title(escape(&quest.name))
         .subtitle(escape(&subtitle))
         .build();
     row.add_prefix(&gtk::Image::from_icon_name(icon_for(quest)));
     row.set_activatable(false);
+    row.set_subtitle_lines(2);
 
     let progress = gtk::ProgressBar::new();
     progress.set_fraction(quest.progress_ratio());
-    progress.set_width_request(130);
+    progress.set_width_request(design::PROGRESS_WIDTH);
     progress.set_valign(gtk::Align::Center);
     progress.set_show_text(false);
 
     let text = gtk::Label::new(Some(&quest.progress_text()));
     text.add_css_class("caption");
     text.add_css_class("dim-label");
+    text.add_css_class("numeric");
+    text.set_width_chars(13);
+    text.set_xalign(1.0);
 
-    let (badge_text, badge_css) = badge(quest);
-    let badge = gtk::Label::new(Some(badge_text));
-    badge.add_css_class("caption");
-    badge.add_css_class(badge_css);
-    badge.set_valign(gtk::Align::Center);
+    let badge = design::badge_label(
+        i18n::state_label(lang, quest.state),
+        state_tone(quest.state),
+    );
 
     let boxed = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
-        .spacing(10)
+        .spacing(design::SPACE_SM)
         .valign(gtk::Align::Center)
         .build();
     boxed.append(&progress);
@@ -109,7 +187,7 @@ fn build_row(state: &Rc<State>, account_key: &str, quest: &QuestView) -> adw::Ac
     if quest.state == QuestState::Available && !state.runs.borrow().contains_key(account_key) {
         let play = gtk::Button::from_icon_name("media-playback-start-symbolic");
         play.add_css_class("flat");
-        play.set_tooltip_text(Some("Выполнить только этот квест"));
+        play.set_tooltip_text(Some(i18n::tooltip_run_single(lang)));
         {
             let state = state.clone();
             let key = account_key.to_string();
@@ -119,26 +197,41 @@ fn build_row(state: &Rc<State>, account_key: &str, quest: &QuestView) -> adw::Ac
             });
         }
         boxed.append(&play);
+    } else if quest.state == QuestState::Completed && !quest.claimed {
+        let claim = gtk::Button::from_icon_name("object-select-symbolic");
+        claim.add_css_class("flat");
+        claim.set_tooltip_text(Some(i18n::tooltip_claim_reward(lang)));
+        {
+            let state = state.clone();
+            let key = account_key.to_string();
+            let id = quest.id.clone();
+            claim.connect_clicked(move |_| {
+                state.claim_quest(&key, &id);
+            });
+        }
+        boxed.append(&claim);
     }
 
     row.add_suffix(&boxed);
-    row
+    let widgets = QuestRowWidgets {
+        state: quest.state,
+        progress,
+        label: text,
+    };
+    (row, widgets)
 }
 
-fn summary(quest: &QuestView) -> String {
-    let mut parts = vec![quest.game.clone()];
-    if !quest.task_label.is_empty() {
-        parts.push(quest.task_label.clone());
+fn summary(quest: &QuestView, lang: Lang) -> String {
+    let mut parts = Vec::new();
+    if !quest.game.is_empty() && quest.game != quest.name {
+        parts.push(quest.game.clone());
     }
+    parts.push(i18n::strategy_label(lang, quest.strategy).to_string());
     if let Some(reward) = &quest.reward {
-        parts.push(format!("награда: {reward}"));
+        parts.push(i18n::reward_prefix(lang, reward));
     }
-    if let Some(days) = quest.expires_in() {
-        if days > 0 {
-            parts.push(format!("ещё {} дн.", (days / 86_400).max(1)));
-        } else {
-            parts.push("истёк".to_string());
-        }
+    if let Some(secs) = quest.expires_in() {
+        parts.push(i18n::expires_label(lang, secs));
     }
     if let Some(detail) = &quest.detail {
         parts.push(detail.clone());
@@ -150,25 +243,19 @@ fn icon_for(quest: &QuestView) -> &'static str {
     match quest.strategy {
         Strategy::Video => "video-x-generic-symbolic",
         Strategy::Desktop => "applications-games-symbolic",
+        Strategy::Stream => "video-display-symbolic",
         Strategy::Activity => "media-playback-start-symbolic",
         Strategy::Unsupported(_) => "dialog-warning-symbolic",
     }
 }
 
-fn badge(quest: &QuestView) -> (&'static str, &'static str) {
-    match quest.state {
-        QuestState::Available => ("доступен", "dim-label"),
-        QuestState::Running => ("выполняется", "accent"),
-        QuestState::Completed => ("выполнен", "success"),
-        QuestState::Claimed => ("получено", "success"),
-        QuestState::Expired => ("истёк", "dim-label"),
-        QuestState::Skipped => ("пропущен", "warning"),
-        QuestState::Failed => ("ошибка", "error"),
-    }
-}
-
-fn clear(container: &gtk::Box) {
-    while let Some(child) = container.first_child() {
-        container.remove(&child);
+fn state_tone(state: QuestState) -> Tone {
+    match state {
+        QuestState::Available => Tone::Neutral,
+        QuestState::Running => Tone::Accent,
+        QuestState::Completed | QuestState::Claimed => Tone::Success,
+        QuestState::Expired => Tone::Neutral,
+        QuestState::Skipped => Tone::Warning,
+        QuestState::Failed => Tone::Error,
     }
 }

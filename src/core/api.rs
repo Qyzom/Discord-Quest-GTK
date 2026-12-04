@@ -302,29 +302,56 @@ impl DiscordApi {
             .map_err(|err| ApiError::Malformed(redact(&err.to_string())))
     }
 
-    /// A stream key Discord accepts for activity/desktop heartbeats.
+    /// A stream key Discord accepts for activity/desktop/stream heartbeats.
     ///
-    /// A DM call is the least intrusive option: it needs no server, no second
-    /// participant and no Go Live session. Falls back to the first voice channel
-    /// the account can see.
+    /// For `prefer_guild = false`, a DM call is preferred (needs no server or
+    /// second participant), falling back to the first visible voice channel.
+    /// For `prefer_guild = true` (`STREAM_ON_DESKTOP`), a guild voice channel is
+    /// preferred first, falling back to a DM call.
     pub fn stream_key(&self, user_id: &str) -> Result<String, ApiError> {
+        self.stream_key_for(user_id, false)
+    }
+
+    pub fn stream_key_for(&self, user_id: &str, prefer_guild: bool) -> Result<String, ApiError> {
+        if prefer_guild {
+            if let Some(key) = self.first_guild_stream_key(user_id)? {
+                return Ok(key);
+            }
+            if let Some(key) = self.first_dm_stream_key(user_id)? {
+                return Ok(key);
+            }
+        } else {
+            if let Some(key) = self.first_dm_stream_key(user_id)? {
+                return Ok(key);
+            }
+            if let Some(key) = self.first_guild_stream_key(user_id)? {
+                return Ok(key);
+            }
+        }
+
+        Err(ApiError::Malformed(
+            "нет ни личных сообщений, ни голосовых каналов для stream_key".into(),
+        ))
+    }
+
+    fn first_dm_stream_key(&self, user_id: &str) -> Result<Option<String>, ApiError> {
         let channels: Vec<Channel> = self
             .send(self.client.get(format!("{API}/users/@me/channels")))?
             .json()
             .map_err(|err| ApiError::Malformed(redact(&err.to_string())))?;
-        if let Some(dm) = channels
+        Ok(channels
             .iter()
             .find(|channel| channel.kind == 1)
             .or_else(|| channels.iter().find(|channel| channel.kind == 3))
-        {
-            return Ok(format!("call:{}:{user_id}", dm.id));
-        }
+            .map(|dm| format!("call:{}:{user_id}", dm.id)))
+    }
 
+    fn first_guild_stream_key(&self, user_id: &str) -> Result<Option<String>, ApiError> {
         let guilds: Vec<Guild> = self
             .send(self.client.get(format!("{API}/users/@me/guilds")))?
             .json()
             .map_err(|err| ApiError::Malformed(redact(&err.to_string())))?;
-        for guild in guilds.iter().take(10) {
+        for guild in &guilds {
             let channels: Vec<GuildChannel> = self
                 .send(
                     self.client
@@ -333,13 +360,10 @@ impl DiscordApi {
                 .json()
                 .map_err(|err| ApiError::Malformed(redact(&err.to_string())))?;
             if let Some(voice) = channels.iter().find(|channel| channel.kind == 2) {
-                return Ok(format!("guild:{}:{}:{user_id}", guild.id, voice.id));
+                return Ok(Some(format!("guild:{}:{}:{user_id}", guild.id, voice.id)));
             }
         }
-
-        Err(ApiError::Malformed(
-            "нет ни личных сообщений, ни голосовых каналов для stream_key".into(),
-        ))
+        Ok(None)
     }
 
     fn send(&self, request: RequestBuilder) -> Result<Response, ApiError> {

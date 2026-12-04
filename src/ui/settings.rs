@@ -1,27 +1,88 @@
-//! Preferences and the About dialog.
+//! Preferences and About dialog with live language and color scheme switching.
 
 use std::rc::Rc;
 
 use adw::prelude::*;
 
-use crate::ui::{accounts, escape, Command, State};
+use crate::core::config::ColorScheme;
+use crate::core::i18n::{self, Lang};
+use crate::ui::{accounts, design, escape, Command, State};
 
 pub fn build(state: &Rc<State>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
+    populate(&page, state);
+    page
+}
 
+fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
+    let lang = state.lang();
+
+    // --- Appearance & Language ---------------------------------------------
+    let appearance = adw::PreferencesGroup::builder()
+        .title(escape(i18n::settings_appearance_title(lang)))
+        .build();
+
+    let lang_model = gtk::StringList::new(&[Lang::Ru.label(), Lang::En.label()]);
+    let lang_row = adw::ComboRow::builder()
+        .title(i18n::settings_language_title(lang))
+        .subtitle(i18n::settings_language_sub(lang))
+        .model(&lang_model)
+        .selected(lang.index())
+        .build();
+    {
+        let state = state.clone();
+        lang_row.connect_selected_notify(move |row| {
+            let new_lang = Lang::from_index(row.selected());
+            if new_lang == state.lang() {
+                return;
+            }
+            {
+                let mut settings = state.settings.borrow_mut();
+                settings.language = new_lang;
+                let _ = settings.save();
+            }
+            state.apply_language();
+        });
+    }
+    appearance.add(&lang_row);
+
+    let theme_model = gtk::StringList::new(&[
+        i18n::settings_theme_system(lang),
+        i18n::settings_theme_light(lang),
+        i18n::settings_theme_dark(lang),
+    ]);
+    let current_scheme = state.settings.borrow().color_scheme;
+    let theme_row = adw::ComboRow::builder()
+        .title(i18n::settings_theme_title(lang))
+        .model(&theme_model)
+        .selected(current_scheme.index())
+        .build();
+    {
+        let state = state.clone();
+        theme_row.connect_selected_notify(move |row| {
+            let scheme = ColorScheme::from_index(row.selected());
+            {
+                let mut settings = state.settings.borrow_mut();
+                settings.color_scheme = scheme;
+                let _ = settings.save();
+            }
+            design::apply_color_scheme(scheme);
+        });
+    }
+    appearance.add(&theme_row);
+    page.add(&appearance);
+
+    // --- Discovery ---------------------------------------------------------
     let discovery = adw::PreferencesGroup::builder()
-        .title("Обнаружение")
-        .description(
-            "Скан читает только локальные файлы клиентов. Сеть нужна лишь для \
-             проверки токена.",
-        )
+        .title(i18n::settings_discovery_title(lang))
+        .description(i18n::settings_discovery_desc(lang))
         .build();
 
     let verify_row = adw::SwitchRow::builder()
-        .title("Проверять токены при запуске")
-        .subtitle("Один GET /users/@me на аккаунт: имя, аватар, статус сессии")
+        .title(i18n::settings_verify_start_title(lang))
+        .subtitle(i18n::settings_verify_start_sub(lang))
+        .active(state.settings.borrow().verify_on_start)
         .build();
-    verify_row.set_active(state.settings.borrow().verify_on_start);
     {
         let settings = state.settings();
         verify_row.connect_active_notify(move |row| {
@@ -33,10 +94,10 @@ pub fn build(state: &Rc<State>) -> adw::PreferencesPage {
     discovery.add(&verify_row);
 
     let paths_row = adw::SwitchRow::builder()
-        .title("Показывать пути профилей")
-        .subtitle("Путь к Local Storage в карточке аккаунта и в списке клиентов")
+        .title(i18n::settings_show_paths_title(lang))
+        .subtitle(i18n::settings_show_paths_sub(lang))
+        .active(state.settings.borrow().show_paths)
         .build();
-    paths_row.set_active(state.settings.borrow().show_paths);
     {
         let state = state.clone();
         paths_row.connect_active_notify(move |row| {
@@ -51,11 +112,11 @@ pub fn build(state: &Rc<State>) -> adw::PreferencesPage {
     discovery.add(&paths_row);
 
     let rescan_row = adw::ActionRow::builder()
-        .title("Пересканировать сейчас")
-        .subtitle("Заново обойти XDG-конфиг, Flatpak и Snap")
+        .title(i18n::settings_rescan_title(lang))
+        .subtitle(i18n::settings_rescan_sub(lang))
         .build();
     rescan_row.set_activatable(false);
-    let rescan = gtk::Button::with_label("Сканировать");
+    let rescan = gtk::Button::with_label(i18n::btn_scan_now(lang));
     rescan.set_valign(gtk::Align::Center);
     {
         let state = state.clone();
@@ -63,30 +124,28 @@ pub fn build(state: &Rc<State>) -> adw::PreferencesPage {
     }
     rescan_row.add_suffix(&rescan);
     discovery.add(&rescan_row);
-
     page.add(&discovery);
 
+    // --- Privacy -----------------------------------------------------------
     let privacy = adw::PreferencesGroup::builder()
-        .title("Приватность")
+        .title(escape(i18n::settings_privacy_title(lang)))
         .build();
     privacy.add(&info_row(
-        "Токены не покидают память",
-        "Скан читает Local Storage, токен живёт в Zeroizing<String> и обнуляется \
-         при выходе. В конфиг, журнал и на диск он не попадает.",
+        i18n::settings_privacy_mem_title(lang),
+        i18n::settings_privacy_mem_sub(lang),
     ));
     privacy.add(&info_row(
-        "Свой аккаунт — свои риски",
-        "Автоматизация квестов нарушает ToS Discord. С апреля 2026 Discord \
-         выписывает Account Standing violation и блокирует квесты на 10–15 дней. \
-         Гарантий «не палиться» не существует ни у одного инструмента.",
+        i18n::settings_privacy_risk_title(lang),
+        i18n::settings_privacy_risk_sub(lang),
     ));
     page.add(&privacy);
 
+    // --- About -------------------------------------------------------------
     let about_group = adw::PreferencesGroup::builder()
-        .title("О приложении")
+        .title(escape(i18n::settings_about_title(lang)))
         .build();
     let about_row = adw::ActionRow::builder()
-        .title("Версия и лицензия")
+        .title(escape(i18n::settings_version_title(lang)))
         .subtitle(escape(&format!(
             "Discord Quest GTK {} · MIT",
             env!("CARGO_PKG_VERSION")
@@ -100,8 +159,6 @@ pub fn build(state: &Rc<State>) -> adw::PreferencesPage {
     }
     about_group.add(&about_row);
     page.add(&about_group);
-
-    page
 }
 
 fn info_row(title: &str, subtitle: &str) -> adw::ActionRow {

@@ -107,3 +107,56 @@ fn feed_parses_the_top_level_envelope() {
     assert_eq!(feed.excluded_quests.len(), 1);
     assert!(feed.quest_enrollment_blocked_until.is_some());
 }
+
+#[test]
+fn stream_on_desktop_is_supported_and_achievement_is_count_based() {
+    let stream_quest = quest_with(
+        r#"{ "STREAM_ON_DESKTOP": { "type": "STREAM_ON_DESKTOP", "target": 900 } }"#,
+        "2026-12-08T04:00:00.123456+00:00",
+    );
+    let choice = stream_quest.best_task().expect("task");
+    assert_eq!(choice.strategy, Strategy::Stream);
+    assert!(choice.strategy.is_supported());
+    assert!(!choice.is_count_based);
+
+    let ach_quest = quest_with(
+        r#"{ "ACHIEVEMENT_IN_ACTIVITY": { "type": "ACHIEVEMENT_IN_ACTIVITY", "target": 1 } }"#,
+        "2026-12-08T04:00:00.000Z",
+    );
+    let ach_choice = ach_quest.best_task().expect("ach");
+    assert_eq!(ach_choice.strategy, Strategy::Activity);
+    assert!(ach_choice.is_count_based);
+}
+
+#[test]
+fn parse_rfc3339_accepts_fractional_seconds() {
+    assert_eq!(
+        parse_rfc3339("2026-12-08T04:00:00.000Z"),
+        Some(1_796_702_400)
+    );
+    assert_eq!(
+        parse_rfc3339("2026-12-08T07:00:00.123456+03:00"),
+        Some(1_796_702_400)
+    );
+}
+
+#[test]
+fn reward_falls_back_to_orb_quantity() {
+    let json = r#"{
+        "id": "2",
+        "config": {
+            "id": "2",
+            "config_version": 2,
+            "starts_at": "2026-11-25T04:00:00+00:00",
+            "expires_at": "2026-12-08T04:00:00+00:00",
+            "application": { "id": "1", "name": "Test Game" },
+            "messages": {},
+            "task_config_v2": { "tasks": {} },
+            "rewards_config": {
+                "rewards": [{ "type": 4, "messages": {}, "orb_quantity": 500 }]
+            }
+        }
+    }"#;
+    let quest: Quest = serde_json::from_str(json).expect("orb quest");
+    assert_eq!(quest.reward_name().as_deref(), Some("500 Orbs"));
+}

@@ -211,7 +211,7 @@ fn build_row(
         status_area.append(&badge);
     } else {
         badge.set_hexpand(true);
-        badge.set_xalign(0.0);
+        badge.set_xalign(0.5);
         if matches!(quest.state, QuestState::Completed | QuestState::Running) {
             badge.add_css_class("heading");
         }
@@ -291,10 +291,6 @@ fn build_row(
 
 fn summary(quest: &QuestView, lang: Lang) -> String {
     let mut parts = Vec::new();
-    if !quest.game.is_empty() && quest.game != quest.name {
-        parts.push(quest.game.clone());
-    }
-    parts.push(i18n::strategy_label(lang, quest.strategy).to_string());
     if let Some(reward) = &quest.reward {
         parts.push(i18n::reward_prefix(lang, reward));
     }

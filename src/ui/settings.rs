@@ -112,7 +112,88 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         });
     }
     automation.add(&claim_row);
+
+    let poll_options = [0u32, 15, 30, 60];
+    let poll_labels = [
+        i18n::settings_autopoll_off(lang).to_string(),
+        "15 min".to_string(),
+        "30 min".to_string(),
+        "60 min".to_string(),
+    ];
+    let poll_refs: Vec<&str> = poll_labels.iter().map(|s| s.as_str()).collect();
+    let poll_model = gtk::StringList::new(&poll_refs);
+    let current_poll = state.settings.borrow().auto_poll_minutes;
+    let poll_idx = poll_options
+        .iter()
+        .position(|&m| m == current_poll)
+        .unwrap_or(0) as u32;
+    let poll_row = adw::ComboRow::builder()
+        .title(i18n::settings_autopoll_title(lang))
+        .model(&poll_model)
+        .selected(poll_idx)
+        .build();
+    {
+        let settings = state.settings();
+        poll_row.connect_selected_notify(move |row| {
+            let mins = poll_options
+                .get(row.selected() as usize)
+                .copied()
+                .unwrap_or(0);
+            let mut settings = settings.borrow_mut();
+            settings.auto_poll_minutes = mins;
+            let _ = settings.save();
+        });
+    }
+    automation.add(&poll_row);
     page.add(&automation);
+
+    // --- Quest Types -------------------------------------------------------
+    let quest_types = adw::PreferencesGroup::builder()
+        .title(escape(i18n::settings_quest_types_title(lang)))
+        .build();
+
+    let desktop_row = adw::SwitchRow::builder()
+        .title(i18n::settings_type_desktop(lang))
+        .active(state.settings.borrow().run_desktop)
+        .build();
+    {
+        let settings = state.settings();
+        desktop_row.connect_active_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.run_desktop = row.is_active();
+            let _ = s.save();
+        });
+    }
+    quest_types.add(&desktop_row);
+
+    let video_row = adw::SwitchRow::builder()
+        .title(i18n::settings_type_video(lang))
+        .active(state.settings.borrow().run_video)
+        .build();
+    {
+        let settings = state.settings();
+        video_row.connect_active_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.run_video = row.is_active();
+            let _ = s.save();
+        });
+    }
+    quest_types.add(&video_row);
+
+    let activity_row = adw::SwitchRow::builder()
+        .title(i18n::settings_type_activity(lang))
+        .active(state.settings.borrow().run_activity)
+        .build();
+    {
+        let settings = state.settings();
+        activity_row.connect_active_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.run_activity = row.is_active();
+            let _ = s.save();
+        });
+    }
+    quest_types.add(&activity_row);
+    page.add(&quest_types);
 
     // --- Anti-Fraud & Spoofing ---------------------------------------------
     let antifraud = adw::PreferencesGroup::builder()
@@ -155,6 +236,91 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         .build();
     spoof_row.set_activatable(false);
     antifraud.add(&spoof_row);
+
+    let hb_min_row = spin_row(
+        i18n::settings_hb_min(lang),
+        state.settings.borrow().heartbeat_min_s as f64,
+        10.0,
+        120.0,
+        1.0,
+    );
+    {
+        let settings = state.settings();
+        hb_min_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.heartbeat_min_s = row.value() as u64;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&hb_min_row);
+
+    let hb_max_row = spin_row(
+        i18n::settings_hb_max(lang),
+        state.settings.borrow().heartbeat_max_s as f64,
+        10.0,
+        180.0,
+        1.0,
+    );
+    {
+        let settings = state.settings();
+        hb_max_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.heartbeat_max_s = row.value() as u64;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&hb_max_row);
+
+    let gap_min_row = spin_row(
+        i18n::settings_gap_min(lang),
+        state.settings.borrow().between_min_s as f64,
+        0.0,
+        600.0,
+        5.0,
+    );
+    {
+        let settings = state.settings();
+        gap_min_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.between_min_s = row.value() as u64;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&gap_min_row);
+
+    let gap_max_row = spin_row(
+        i18n::settings_gap_max(lang),
+        state.settings.borrow().between_max_s as f64,
+        0.0,
+        900.0,
+        5.0,
+    );
+    {
+        let settings = state.settings();
+        gap_max_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.between_max_s = row.value() as u64;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&gap_max_row);
+
+    let warmup_row = spin_row(
+        i18n::settings_warmup_max(lang),
+        state.settings.borrow().warmup_max_s as f64,
+        0.0,
+        120.0,
+        1.0,
+    );
+    {
+        let settings = state.settings();
+        warmup_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.warmup_max_s = row.value() as u64;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&warmup_row);
     page.add(&antifraud);
 
     // --- Discovery ---------------------------------------------------------
@@ -323,4 +489,13 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     about_group.add(&issue_row);
 
     page.add(&about_group);
+}
+
+fn spin_row(title: &str, value: f64, min: f64, max: f64, step: f64) -> adw::SpinRow {
+    let adj = gtk::Adjustment::new(value.clamp(min, max), min, max, step, step * 5.0, 0.0);
+    adw::SpinRow::builder()
+        .title(escape(title))
+        .adjustment(&adj)
+        .digits(0)
+        .build()
 }

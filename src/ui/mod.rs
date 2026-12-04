@@ -370,14 +370,9 @@ fn build(app: &adw::Application) {
     status_bar.append(&state.spinner);
     status_bar.append(&state.status_label);
 
-    let status_clamp = adw::Clamp::new();
-    status_clamp.set_maximum_size(design::CLAMP_WIDTH);
-    status_clamp.set_tightening_threshold(520);
-    status_clamp.set_child(Some(&status_bar));
-
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
-    toolbar.add_bottom_bar(&status_clamp);
+    toolbar.add_bottom_bar(&status_bar);
     toolbar.set_content(Some(&toast_overlay));
     window.set_content(Some(&toolbar));
 

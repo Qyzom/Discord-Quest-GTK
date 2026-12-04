@@ -65,7 +65,7 @@ pub fn run() {
         gtk::Window::set_default_icon_name(APP_ID);
     });
     app.connect_activate(build);
-    app.run();
+    app.run_with_args::<&str>(&[]);
 }
 
 pub(crate) struct VerifyJob {
@@ -111,6 +111,7 @@ pub enum Event {
     FetchDone,
     Engine(EngineEvent),
     Tray(tray::TrayAction),
+    UpdateChecked(Result<Option<String>, String>),
 }
 
 pub struct State {
@@ -153,6 +154,8 @@ pub struct State {
     snapshot_path: Option<PathBuf>,
     snapshot_done: Cell<bool>,
     tx: Sender<Command>,
+    event_tx: Sender<Event>,
+    tray_handle: RefCell<Option<ksni::Handle<tray::QuestTray>>>,
 }
 
 fn build(app: &adw::Application) {
@@ -163,7 +166,7 @@ fn build(app: &adw::Application) {
     let (command_tx, command_rx) = channel();
     let (event_tx, event_rx) = channel();
     let event_tx_tray = event_tx.clone();
-    spawn_worker(command_rx, event_tx);
+    spawn_worker(command_rx, event_tx.clone());
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
@@ -233,7 +236,15 @@ fn build(app: &adw::Application) {
         stack.add_titled(&accounts_page, Some("accounts"), i18n::tab_accounts(lang));
 
     // --- log page ----------------------------------------------------------
-    let log_panel = log::LogPanel::new(lang, settings.log_limit);
+    let settings_rc = Rc::new(RefCell::new(settings));
+    let log_panel = {
+        let settings_ref = settings_rc.clone();
+        log::LogPanel::new(lang, settings_rc.borrow().log_limit, move |limit| {
+            let mut s = settings_ref.borrow_mut();
+            s.log_limit = limit;
+            let _ = s.save();
+        })
+    };
     let log_page_tab = stack.add_titled(&log_panel.container, Some("log"), i18n::tab_log(lang));
 
     // --- settings page -----------------------------------------------------
@@ -280,7 +291,7 @@ fn build(app: &adw::Application) {
         status_label: gtk::Label::new(Some(i18n::status_ready(lang))),
         refresh: gtk::Button::from_icon_name("view-refresh-symbolic"),
         log_panel,
-        settings: Rc::new(RefCell::new(settings)),
+        settings: settings_rc,
         accounts: RefCell::new(Vec::new()),
         avatars: RefCell::new(HashMap::new()),
         clients: RefCell::new(Vec::new()),
@@ -288,7 +299,7 @@ fn build(app: &adw::Application) {
         quest_rows: RefCell::new(HashMap::new()),
         quest_filter: Cell::new(quests::QuestFilter::All),
         selected_account: RefCell::new(None),
-            runs: RefCell::new(HashMap::new()),
+        runs: RefCell::new(HashMap::new()),
         account_blocks: RefCell::new(HashMap::new()),
         profiles_checked: Cell::new(0),
         busy: Cell::new(false),
@@ -297,6 +308,8 @@ fn build(app: &adw::Application) {
         snapshot_path: std::env::var_os("DQGTK_SNAPSHOT").map(PathBuf::from),
         snapshot_done: Cell::new(false),
         tx: command_tx,
+        event_tx: event_tx.clone(),
+        tray_handle: RefCell::new(None),
     });
 
     build_quests_controls(&state);
@@ -357,7 +370,7 @@ fn build(app: &adw::Application) {
 
     connect_controls(&state, &empty_button, &quests_load_button);
 
-    let _tray_handle = tray::spawn(lang, event_tx_tray);
+    *state.tray_handle.borrow_mut() = tray::spawn(lang, event_tx_tray);
     {
         let state = state.clone();
         window.connect_close_request(move |win| {
@@ -729,6 +742,9 @@ impl State {
 
         self.refresh.set_tooltip_text(Some(i18n::tooltip_rescan(lang)));
         self.log_panel.apply_lang(lang);
+        if let Some(handle) = self.tray_handle.borrow().as_ref() {
+            handle.update(move |tray| tray.set_lang(lang));
+        }
         self.set_status(i18n::status_ready(lang));
 
         build_quests_controls(self);
@@ -918,9 +934,13 @@ impl State {
                 let mut report = *report;
                 if self.settings.borrow().remember_accounts {
                     for stored in crate::core::vault::load_tokens() {
-                        let exists = stored.user_id.is_some_and(|uid| {
-                            report.accounts.iter().any(|a| a.user_id == Some(uid))
-                        });
+                        let exists = match stored.user_id {
+                            Some(uid) => report.accounts.iter().any(|a| a.user_id == Some(uid)),
+                            None => report
+                                .accounts
+                                .iter()
+                                .any(|a| a.token.expose() == stored.token),
+                        };
                         if !exists {
                             let key = stored
                                 .user_id
@@ -929,7 +949,7 @@ impl State {
                             report.accounts.push(token::Account {
                                 key,
                                 user_id: stored.user_id,
-                                token: token::SecretToken::new(stored.token),
+                                token: token::SecretToken::new(stored.token.clone()),
                                 fallback_tokens: Vec::new(),
                                 sources: vec![token::Source {
                                     client: token::ClientKind::Other,
@@ -1201,6 +1221,18 @@ impl State {
                     if let Some(app) = self.window.application() {
                         app.quit();
                     }
+                }
+            },
+            Event::UpdateChecked(result) => match result {
+                Ok(Some(tag)) => {
+                    self.show_toast(&format!("New release available: {tag}"));
+                }
+                Ok(None) => {
+                    self.show_toast(i18n::toast_up_to_date(lang));
+                }
+                Err(err) => {
+                    self.append_log(&LogEntry::warn(format!("Update check failed: {err}")));
+                    self.show_toast(&format!("Update check failed: {err}"));
                 }
             },
         }

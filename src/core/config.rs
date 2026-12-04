@@ -9,7 +9,36 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::core::i18n::Lang;
+
 const APP_DIR: &str = "discord-quest-gtk";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ColorScheme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl ColorScheme {
+    pub fn index(self) -> u32 {
+        match self {
+            Self::System => 0,
+            Self::Light => 1,
+            Self::Dark => 2,
+        }
+    }
+
+    pub fn from_index(index: u32) -> Self {
+        match index {
+            1 => Self::Light,
+            2 => Self::Dark,
+            _ => Self::System,
+        }
+    }
+}
 
 pub fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
@@ -47,6 +76,10 @@ pub struct Settings {
     /// Random gaps between quests and drifting heartbeats instead of a fixed
     /// machine cadence.
     pub realistic_pacing: bool,
+    /// Interface language (`ru` / `en`).
+    pub language: Lang,
+    /// Adwaita color scheme preference (`system` / `light` / `dark`).
+    pub color_scheme: ColorScheme,
 }
 
 impl Default for Settings {
@@ -57,6 +90,8 @@ impl Default for Settings {
             auto_complete: true,
             claim_rewards: true,
             realistic_pacing: true,
+            language: Lang::from_system(),
+            color_scheme: ColorScheme::System,
         }
     }
 }

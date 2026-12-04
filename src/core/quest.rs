@@ -199,6 +199,8 @@ pub enum Strategy {
     /// `PLAY_ON_DESKTOP`: heartbeat with a voice/DM stream key, which Discord
     /// credits as desktop play time.
     Desktop,
+    /// `STREAM_ON_DESKTOP`: heartbeat with a voice/DM stream key.
+    Stream,
     /// `PLAY_ACTIVITY` / `ACHIEVEMENT_IN_ACTIVITY`: heartbeat with a stream key.
     Activity,
     /// Technically impossible here, with a human readable reason.
@@ -214,8 +216,19 @@ impl Strategy {
         match self {
             Self::Video => "видео",
             Self::Desktop => "игра на ПК",
+            Self::Stream => "стрим на ПК",
             Self::Activity => "активность",
             Self::Unsupported(_) => "недоступно",
+        }
+    }
+
+    fn priority(self) -> u8 {
+        match self {
+            Self::Video => 0,
+            Self::Activity => 1,
+            Self::Desktop => 2,
+            Self::Stream => 3,
+            Self::Unsupported(_) => 4,
         }
     }
 }
@@ -227,6 +240,8 @@ pub struct TaskChoice {
     pub target: f64,
     pub application_id: String,
     pub strategy: Strategy,
+    /// True for count-based tasks like `ACHIEVEMENT_IN_ACTIVITY` (target in units, not seconds).
+    pub is_count_based: bool,
 }
 
 impl Quest {
@@ -261,7 +276,26 @@ impl Quest {
             .messages
             .name
             .clone()
-            .or_else(|| first.messages.name_with_article.clone())
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                first
+                    .messages
+                    .name_with_article
+                    .clone()
+                    .filter(|s| !s.is_empty())
+            })
+            .or_else(|| {
+                first
+                    .orb_quantity
+                    .filter(|&q| q > 0)
+                    .map(|q| format!("{q} Orbs"))
+            })
+            .or_else(|| {
+                first
+                    .premium_orb_quantity
+                    .filter(|&q| q > 0)
+                    .map(|q| format!("{q} Premium Orbs"))
+            })
     }
 
     pub fn status(&self) -> Option<&UserStatus> {
@@ -271,38 +305,26 @@ impl Quest {
     /// Picks the task that is most likely to finish quickly and safely.
     ///
     /// Video is first because it is a plain REST progress call with no process or
-    /// voice dependency, then activity, then desktop. Console and Go Live tasks
+    /// voice dependency, then activity, then desktop, then stream. Console tasks
     /// are only chosen when nothing else exists, so the UI can explain why the
     /// quest cannot be driven from Linux.
     pub fn best_task(&self) -> Option<TaskChoice> {
         let tasks = &self.config.task_config_v2.as_ref()?.tasks;
-        let mut fallback: Option<TaskChoice> = None;
+        let mut best: Option<TaskChoice> = None;
 
         for (name, task) in tasks {
             let choice = self.task_choice(name, task);
-            match choice.strategy {
-                Strategy::Video => return Some(choice),
-                Strategy::Activity => {
-                    if fallback
-                        .as_ref()
-                        .is_none_or(|current| current.strategy != Strategy::Video)
-                    {
-                        fallback = Some(choice);
-                    }
-                }
-                Strategy::Desktop => {
-                    if fallback.is_none() {
-                        fallback = Some(choice);
-                    }
-                }
-                Strategy::Unsupported(_) => {
-                    if fallback.is_none() {
-                        fallback = Some(choice);
-                    }
-                }
+            if choice.strategy == Strategy::Video {
+                return Some(choice);
+            }
+            if best
+                .as_ref()
+                .is_none_or(|current| choice.strategy.priority() < current.strategy.priority())
+            {
+                best = Some(choice);
             }
         }
-        fallback
+        best
     }
 
     fn task_choice(&self, name: &str, task: &Task) -> TaskChoice {
@@ -322,6 +344,7 @@ impl Quest {
             target: task.target,
             application_id,
             strategy: strategy_for(kind),
+            is_count_based: kind.contains("ACHIEVEMENT"),
         }
     }
 
@@ -340,11 +363,11 @@ fn strategy_for(kind: &str) -> Strategy {
     if kind.contains("PLAY_ON_DESKTOP") {
         return Strategy::Desktop;
     }
+    if kind.contains("STREAM_ON_DESKTOP") {
+        return Strategy::Stream;
+    }
     if kind.contains("PLAY_ACTIVITY") || kind.contains("ACHIEVEMENT_IN_ACTIVITY") {
         return Strategy::Activity;
-    }
-    if kind.contains("STREAM_ON_DESKTOP") {
-        return Strategy::Unsupported("нужен настоящий Go Live со зрителем");
     }
     if kind.contains("PLAY_ON_XBOX") {
         return Strategy::Unsupported("консольная задача Xbox");
@@ -377,11 +400,24 @@ pub fn parse_rfc3339(input: &str) -> Option<i64> {
     let hour: i64 = input.get(11..13)?.parse().ok()?;
     let minute: i64 = input.get(14..16)?.parse().ok()?;
     let second: i64 = input.get(17..19)?.parse().ok()?;
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 {
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 60
+    {
         return None;
     }
 
-    let rest = &input[19..];
+    let mut rest = &input[19..];
+    if let Some(after_dot) = rest.strip_prefix('.') {
+        let digits = after_dot.bytes().take_while(|b| b.is_ascii_digit()).count();
+        if digits == 0 {
+            return None;
+        }
+        rest = &after_dot[digits..];
+    }
+
     let offset = if let Some(stripped) = rest.strip_prefix('Z') {
         if !stripped.is_empty() {
             return None;
@@ -393,8 +429,14 @@ pub fn parse_rfc3339(input: &str) -> Option<i64> {
             Some(b'-') => -1,
             _ => return None,
         };
+        if rest.len() != 6 || rest.as_bytes().get(3) != Some(&b':') {
+            return None;
+        }
         let hours: i64 = rest.get(1..3)?.parse().ok()?;
         let minutes: i64 = rest.get(4..6)?.parse().ok()?;
+        if hours > 23 || minutes > 59 {
+            return None;
+        }
         sign * (hours * 3600 + minutes * 60)
     };
 

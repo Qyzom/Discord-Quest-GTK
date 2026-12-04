@@ -4,112 +4,112 @@
 
 # QQuests (Discord-Quest-GTK)
 
-**Native Linux Discord Quest manager and auto-completer.**  
-*Pure Rust • GTK4 + Libadwaita • REST quest engine • 7 languages (EN/RU/UK/DE/ES/FR/ZH) • Wayland & X11*
-
-[![Version](https://img.shields.io/badge/Version-v0.1.1-0ea5e9.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases)
+[![Version](https://img.shields.io/badge/Version-v0.1.2-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-GTK4_%2B_Libadwaita-blueviolet.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
-[![Platform](https://img.shields.io/badge/Platform-Linux_x86__64%20%7C%20ARM64-brightgreen.svg)]()
+
+Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK4**, and **Libadwaita**.
 
 </div>
 
 ---
 
 > [!CAUTION]
-> **Disclaimer & Enforcement Notice / Отказ от ответственности**  
-> This software is provided strictly for **educational and research purposes**. Automating Discord Quests violates Discord's Terms of Service. **You use this tool entirely at your own risk.** The authors and contributors assume no responsibility or liability for any account restrictions, strikes, or bans.
->
-> - **Active Enforcement (since April 2026):** Discord actively detects and penalizes quest automation. Accounts have received system notifications, **10–15 day quest access suspensions** (`questAccessSuspendedUntil` / `"Inauthentic Quest Completion"`), and **Account Standing violations** (account-wide strikes). Enforcement is automated and unpredictable — some users are flagged within days, while others are not.
-> - **Suspension Handling:** When `questAccessSuspendedUntil` or `questEnrollmentBlockedUntil` is present in `GET /quests/@me`, **Discord-Quest-GTK** logs the restriction date instead of silently hammering the API.
-> - **Executable Fingerprints:** Discord's desktop client heartbeats can carry an `executable_fingerprint` attestation produced by a real running binary. External REST tools (and client-side spoofers without a real game process) do not produce this attestation.
-> - **Telemetry Blockers Do Not Hide Quests:** Blocking analytics/telemetry (e.g., `NoTrack` in client mods) only stops product telemetry events. Quest progress is credited through `/quests/{id}/heartbeat` and `/quests/{id}/video-progress` — the functional requests themselves.
-> - **Do Not Run on Accounts You Cannot Afford to Lose:** Realistic pacing (`20–120s` start delay, `45–240s` between quests, `26–38s` jittered heartbeats, `20–120s` pre-claim pause) removes obvious metronome patterns, **not** detection risk.
-> - **Account Switcher:** Inactive accounts in Discord's built-in switcher are not stored in plaintext in LevelDB. Switch to each account once in your client and click **Refresh**, or enable **Save tokens encrypted on disk (AES-256)** in **Settings**.
+> **Disclaimer & Enforcement Notice**  
+> Automating Discord Quests violates Discord's Terms of Service. **You use this tool entirely at your own risk.** Discord actively detects quest automation and has issued quest suspensions (`questAccessSuspendedUntil`) and account standing strikes. Do not run on accounts you cannot afford to lose.
 
 ---
 
-### Overview
+## Overview
 
-**QQuests** is a lightweight, native Linux desktop application built in pure Rust with **GTK4** and **Libadwaita** (following GNOME Human Interface Guidelines) to browse, enroll in, and complete Discord Quests without downloading massive game binaries or running Electron/browser wrappers.
-
-<div align="center">
-  <img src="assets/screenshots/quests.png" alt="QQuests Main Window" width="820" />
-</div>
+**QQuests (Discord-Quest-GTK)** is a native Linux desktop and CLI application written in pure Rust (`gtk4` + `libadwaita`) to inspect, enroll in, and complete Discord Quests via Discord's REST API without downloading game binaries or running Electron wrappers.
 
 ---
 
-### Key Features
+## Features
 
-- **Native GTK4 + Libadwaita UI:** Built with a dedicated design system (`src/ui/design.rs`), `AdwViewStack`, `AdwToastOverlay`, and `AdwStyleManager` (System / Light / Dark themes).
-- **7-Language Live Localization:** Native internationalization (`src/core/i18n.rs`) supporting **English** (default), **Русский**, **Українська**, **Deutsch**, **Español**, **Français**, and **中文** with instant switching in Settings.
-- **Multi-Client Token Discovery:** Scans native (`~/.config`), Flatpak (`~/.var/app`), and Snap (`~/snap`) profiles for Discord Stable/PTB/Canary/Development, Vesktop, Equibop, Equicord, ArmCord, Legcord, WebCord, Dorion, GoofCord, and `*cord` forks.
-- **In-Memory Security:** Tokens are stored in `Zeroizing<String>` buffers, redacted from all logs and error messages, and never written to disk.
-- **Quest Support (Honest Scope):**
-  - **Supported via REST:** `PLAY_ON_DESKTOP` (via `/heartbeat`), `PLAY_ACTIVITY` (via `/heartbeat`), and `WATCH_VIDEO` / `WATCH_VIDEO_ON_MOBILE` (via `/video-progress`).
-  - **Not supported without client injection / risky forgery:** `STREAM_ON_DESKTOP` (requires a live Go Live stream and `ApplicationStreamingStore` client injection) and `ACHIEVEMENT_IN_ACTIVITY` (requires forging OAuth2 activity grants on `discordsays.com`, which carries the highest ban risk).
-  - **Unsupported:** `PLAY_ON_XBOX` and `PLAY_ON_PLAYSTATION` console quests cannot be run from Linux and are skipped.
-- **Realistic Pacing:** Randomized gaps between quests, warm-up delays, and jittered heartbeat intervals (with `--fast` available for CLI testing).
-- **Headless CLI:** Full terminal support via `--scan`, `--verify`, `--quests`, `--run-quests`, `--only <id>`, `--fast`, `--help`, and `--version`.
+- **Automatic Token Discovery:** Scans local Discord clients (Stable, PTB, Canary, Vesktop, Vencord, Flatpak/Snap) for active session tokens.
+- **Encrypted Token Vault (`tokens.enc`):** Opt-in AES-256-GCM encrypted on-disk token storage (`0600`) when **Remember accounts** is enabled in Settings.
+- **Quest Strategies:** Supports `WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`, `PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, and `ACHIEVEMENT_IN_ACTIVITY` quests via `/video-progress` and `/heartbeat`.
+- **Realistic Pacing:** Configurable heartbeat jitter, warmup, and inter-quest delays (plus hardcoded `20–120s` start and pre-claim gaps).
+- **7-Language UI (`i18n`):** Native localization in English, Russian, Ukrainian, German, Spanish, French, and Chinese.
+- **System Tray & CLI:** Optional `ksni` StatusNotifierItem tray integration, `--minimized` autostart support, and headless CLI mode.
 
 ---
 
-### Screenshots
+## Installation
 
-| Quests | Accounts | Settings |
-| :---: | :---: | :---: |
-| ![Quests](assets/screenshots/quests.png) | ![Accounts](assets/screenshots/accounts.png) | ![Settings](assets/screenshots/settings.png) |
+### Prebuilt Releases
 
----
+Download the latest release from [**Releases**](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest) when available.
 
 ### Building from Source
 
 ```bash
-# Arch / CachyOS
-sudo pacman -S gtk4 libadwaita pkgconf base-devel rust
-
-# Ubuntu / Debian
-sudo apt install libgtk-4-dev libadwaita-1-dev pkg-config build-essential
-
-# Build & Test
-cargo clippy --all-targets -- -D warnings
-cargo test
 cargo build --release
+./target/release/discord-quest-gtk
 ```
 
-### Usage
+Requires Rust 1.82+, GTK4 (`libgtk-4-dev`), and Libadwaita (`libadwaita-1-dev`).
 
-```bash
-./target/release/discord-quest-gtk               # Launch GTK4 GUI
-./target/release/discord-quest-gtk --scan        # Find local sessions (no tokens printed)
-./target/release/discord-quest-gtk --scan --verify
-./target/release/discord-quest-gtk --quests      # List quests in terminal
-./target/release/discord-quest-gtk --run-quests  # Run quests headlessly
-./target/release/discord-quest-gtk --help        # Show all CLI options
+---
+
+## Usage
+
+- **GUI:**
+  ```bash
+  discord-quest-gtk
+  discord-quest-gtk --minimized
+  ```
+- **CLI:**
+  ```bash
+  discord-quest-gtk --help
+  ```
+
+---
+
+## Project Structure
+
+```text
+Discord-Quest-GTK/
+├── assets/
+│   ├── icons/discord-quest-gtk.svg
+│   ├── io.github.qyzom.DiscordQuestGtk.desktop
+│   └── screenshots/{accounts,quests,settings}.png
+├── src/
+│   ├── core/
+│   │   ├── api.rs                     # Discord REST API client
+│   │   ├── cli.rs                     # Headless CLI runner
+│   │   ├── config.rs                  # XDG settings & autostart
+│   │   ├── engine.rs                  # Quest execution engine
+│   │   ├── i18n.rs                    # 7-language localization
+│   │   ├── log.rs                     # Structured logging
+│   │   ├── quest.rs                   # Quest models & strategies
+│   │   ├── token.rs                   # Local client token scanner
+│   │   └── vault.rs                   # AES-256-GCM encrypted token vault
+│   ├── ui/
+│   │   ├── accounts.rs                # Accounts tab
+│   │   ├── design.rs                  # Theme & styling helpers
+│   │   ├── log.rs                     # Log viewer panel
+│   │   ├── mod.rs                     # Main GTK4/Adwaita window & state
+│   │   ├── quests.rs                  # Quests tab
+│   │   ├── settings.rs                # Settings tab
+│   │   ├── shell.rs                   # Window shell helpers
+│   │   └── tray.rs                    # ksni system tray integration
+│   ├── lib.rs
+│   └── main.rs
+├── tests/
+│   ├── core_tests.rs
+│   └── quest_tests.rs
+├── CHANGELOG.md
+├── AGENTS.md
+├── README.md
+└── LICENSE
 ```
 
 ---
 
-### Architecture
+## License
 
-```text
-src/
-├── core/
-│   ├── api.rs       # Discord REST v10 client (identity, quests, heartbeat, video-progress, claim)
-│   ├── cli.rs       # Headless CLI (--scan, --quests, --run-quests, --help)
-│   ├── config.rs    # XDG paths & settings.json (language, color_scheme, automation toggles)
-│   ├── engine.rs    # Autonomous quest loop, pacing, and UI view models
-│   ├── i18n.rs      # Native RU / EN localization
-│   ├── log.rs       # LogEntry + token redaction
-│   ├── quest.rs     # Quest/task models, strategy selection, RFC 3339 parser
-│   └── token.rs     # LevelDB token discovery & account grouping
-└── ui/
-    ├── design.rs    # GTK4/Adwaita design system (6pt spacing, tones, AdwStyleManager)
-    ├── mod.rs       # AdwApplicationWindow shell, ToastOverlay, worker bridge
-    ├── quests.rs    # Quest cards, filtering, incremental progress updates
-    ├── accounts.rs  # Account & client cards
-    ├── log.rs       # Diagnostic log panel
-    ├── settings.rs  # Preferences, tray/autostart toggles & About dialog
-    └── tray.rs      # System tray (StatusNotifierItem via ksni)
-```
+MIT License — see [LICENSE](LICENSE) for details.

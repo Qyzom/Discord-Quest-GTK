@@ -22,7 +22,8 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         .title(escape(i18n::settings_appearance_title(lang)))
         .build();
 
-    let lang_model = gtk::StringList::new(&[Lang::Ru.label(), Lang::En.label()]);
+    let lang_labels: Vec<&str> = Lang::ALL.iter().map(|l| l.label()).collect();
+    let lang_model = gtk::StringList::new(&lang_labels);
     let lang_row = adw::ComboRow::builder()
         .title(i18n::settings_language_title(lang))
         .subtitle(i18n::settings_language_sub(lang))

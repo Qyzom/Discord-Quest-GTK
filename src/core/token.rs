@@ -184,6 +184,9 @@ pub struct Account {
     pub key: String,
     pub user_id: Option<u64>,
     pub token: SecretToken,
+    /// Other unique tokens seen for the same user_id (newest-first), tried if
+    /// the primary token returns 401.
+    pub fallback_tokens: Vec<SecretToken>,
     pub sources: Vec<Source>,
     pub modified: Option<SystemTime>,
     pub identity: Option<Identity>,
@@ -432,9 +435,25 @@ fn group_accounts(found: Vec<Found>) -> Vec<Account> {
             Some(uid) => match by_uid.get_mut(&uid) {
                 Some(account) => {
                     account.merge_source(item.source);
+                    let same_primary = account.token.expose() == item.token.expose();
+                    let same_fallback = account
+                        .fallback_tokens
+                        .iter()
+                        .any(|t| t.expose() == item.token.expose());
                     if item.modified > account.modified {
-                        account.token = item.token;
+                        if !same_primary {
+                            let old = std::mem::replace(&mut account.token, item.token);
+                            if !account
+                                .fallback_tokens
+                                .iter()
+                                .any(|t| t.expose() == old.expose())
+                            {
+                                account.fallback_tokens.insert(0, old);
+                            }
+                        }
                         account.modified = item.modified;
+                    } else if !same_primary && !same_fallback {
+                        account.fallback_tokens.push(item.token);
                     }
                 }
                 None => {
@@ -444,6 +463,7 @@ fn group_accounts(found: Vec<Found>) -> Vec<Account> {
                             key: uid.to_string(),
                             user_id: Some(uid),
                             token: item.token,
+                            fallback_tokens: Vec::new(),
                             sources: vec![item.source],
                             modified: item.modified,
                             identity: None,
@@ -458,6 +478,7 @@ fn group_accounts(found: Vec<Found>) -> Vec<Account> {
                     key: format!("token-{index}"),
                     user_id: None,
                     token: item.token,
+                    fallback_tokens: Vec::new(),
                     sources: vec![item.source],
                     modified: item.modified,
                     identity: None,
@@ -698,10 +719,15 @@ pub fn extract_tokens(bytes: &[u8]) -> Vec<String> {
     let ascii = String::from_utf8_lossy(bytes);
     collect_from(&ascii, &mut tokens, true);
 
-    let utf16 = utf16le_ascii_view(bytes);
-    // A UTF-16 localStorage entry stores the key (`token`) directly in front of
-    // the value with no separator, so the left side cannot be required here.
-    collect_from(&utf16, &mut tokens, false);
+    // LevelDB records are not guaranteed to be 2-byte aligned, so scan both
+    // even and odd offsets for UTF-16LE localStorage entries.
+    let utf16_even = utf16le_ascii_view(bytes);
+    collect_from(&utf16_even, &mut tokens, false);
+
+    if bytes.len() > 1 {
+        let utf16_odd = utf16le_ascii_view(&bytes[1..]);
+        collect_from(&utf16_odd, &mut tokens, false);
+    }
 
     tokens
 }

@@ -52,6 +52,7 @@ pub fn run() {
 pub(crate) struct VerifyJob {
     key: String,
     token: SecretToken,
+    fallbacks: Vec<SecretToken>,
 }
 
 pub(crate) struct FetchJob {
@@ -78,6 +79,7 @@ pub enum Event {
     ScanDone(Box<token::ScanReport>),
     Verified {
         key: String,
+        working_token: Option<SecretToken>,
         result: Result<Identity, ApiError>,
     },
     VerifyDone,
@@ -517,10 +519,26 @@ fn spawn_worker(commands: Receiver<Command>, events: Sender<Event>) {
                     }
                     Command::Verify(jobs) => {
                         for job in jobs {
-                            let result = crate::core::api::verify(&job.token);
+                            let mut working_token = None;
+                            let mut result = crate::core::api::verify(&job.token);
+                            if matches!(result, Err(ApiError::Unauthorized)) {
+                                for candidate in job.fallbacks {
+                                    let attempt = crate::core::api::verify(&candidate);
+                                    if attempt.is_ok() {
+                                        working_token = Some(candidate);
+                                        result = attempt;
+                                        break;
+                                    }
+                                    if !matches!(attempt, Err(ApiError::Unauthorized)) {
+                                        result = attempt;
+                                        break;
+                                    }
+                                }
+                            }
                             if events
                                 .send(Event::Verified {
                                     key: job.key,
+                                    working_token,
                                     result,
                                 })
                                 .is_err()
@@ -701,6 +719,7 @@ impl State {
             .map(|account| VerifyJob {
                 key: account.key.clone(),
                 token: account.token.clone(),
+                fallbacks: account.fallback_tokens.clone(),
             })
             .collect();
         if jobs.is_empty() {
@@ -883,13 +902,20 @@ impl State {
                     self.maybe_snapshot();
                 }
             }
-            Event::Verified { key, result } => {
+            Event::Verified {
+                key,
+                working_token,
+                result,
+            } => {
                 let who = {
                     let mut accounts = self.accounts.borrow_mut();
                     let Some(account) = accounts.iter_mut().find(|account| account.key == key)
                     else {
                         return;
                     };
+                    if let Some(tok) = working_token {
+                        account.token = tok;
+                    }
                     match result {
                         Ok(identity) => {
                             account.verification = Verification::Valid;

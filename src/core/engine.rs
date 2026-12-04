@@ -327,19 +327,19 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         }
     };
 
-    if feed.quest_access_suspended_until.is_some() {
+    if let Some(until) = feed.quest_access_suspended_until.as_deref() {
         emit(EngineEvent::Log(LogEntry::warn(format!(
-            "{who}: доступ к квестам приостановлен Discord до {}",
-            feed.quest_access_suspended_until.as_deref().unwrap_or("?")
+            "{who}: доступ к квестам приостановлен Discord до {until} — выполнение остановлено"
         ))));
+        emit(EngineEvent::Finished { account_key });
+        return;
     }
-    if feed.quest_enrollment_blocked_until.is_some() {
+    if let Some(until) = feed.quest_enrollment_blocked_until.as_deref() {
         emit(EngineEvent::Log(LogEntry::warn(format!(
-            "{who}: запись в квесты заблокирована до {}",
-            feed.quest_enrollment_blocked_until
-                .as_deref()
-                .unwrap_or("?")
+            "{who}: запись в квесты заблокирована до {until} — выполнение остановлено"
         ))));
+        emit(EngineEvent::Finished { account_key });
+        return;
     }
 
     let mut jobs = build_jobs(&feed.quests, config.only_quest.as_deref());

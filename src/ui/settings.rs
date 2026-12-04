@@ -481,9 +481,35 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     let check_updates = gtk::Button::with_label(i18n::settings_check_updates(lang));
     check_updates.set_valign(gtk::Align::Center);
     {
-        let state = state.clone();
+        let event_tx = state.event_tx.clone();
         check_updates.connect_clicked(move |_| {
-            state.show_toast(i18n::toast_up_to_date(state.lang()));
+            let tx = event_tx.clone();
+            std::thread::spawn(move || {
+                let res = (|| -> Result<Option<String>, String> {
+                    let client = reqwest::blocking::Client::builder()
+                        .user_agent(concat!("discord-quest-gtk/", env!("CARGO_PKG_VERSION")))
+                        .timeout(std::time::Duration::from_secs(8))
+                        .build()
+                        .map_err(|e| e.to_string())?;
+                    let resp = client
+                        .get("https://api.github.com/repos/Qyzom/Discord-Quest-GTK/releases/latest")
+                        .send()
+                        .map_err(|e| e.to_string())?;
+                    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+                        return Ok(None);
+                    }
+                    let json: serde_json::Value = resp.json().map_err(|e| e.to_string())?;
+                    let tag = json["tag_name"].as_str().unwrap_or("").trim();
+                    let latest = tag.trim_start_matches('v');
+                    let current = env!("CARGO_PKG_VERSION");
+                    if !latest.is_empty() && latest != current {
+                        Ok(Some(tag.to_string()))
+                    } else {
+                        Ok(None)
+                    }
+                })();
+                let _ = tx.send(crate::ui::Event::UpdateChecked(res));
+            });
         });
     }
     version_row.add_suffix(&check_updates);

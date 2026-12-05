@@ -1,0 +1,25 @@
+# Maintainer: Qyzom <t0lotsmail@gmail.com>
+pkgname=discord-quest-gtk
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Native Linux Discord Quest manager and auto-completer built with Rust, GTK4, and Libadwaita"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Qyzom/Discord-Quest-GTK"
+license=('MIT')
+depends=('gtk4' 'libadwaita' 'hicolor-icon-theme')
+makedepends=('cargo')
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Qyzom/Discord-Quest-GTK/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "Discord-Quest-GTK-${pkgver}"
+    cargo build --release --locked
+}
+
+package() {
+    cd "Discord-Quest-GTK-${pkgver}"
+    install -Dm755 "target/release/discord-quest-gtk" "$pkgdir/usr/bin/discord-quest-gtk"
+    install -Dm644 "assets/io.github.qyzom.DiscordQuestGtk.desktop" "$pkgdir/usr/share/applications/io.github.qyzom.DiscordQuestGtk.desktop"
+    install -Dm644 "assets/icons/discord-quest-gtk.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.qyzom.DiscordQuestGtk.svg"
+    install -Dm644 "LICENSE" "$pkgdir/usr/share/licenses/${pkgname}/LICENSE"
+}

@@ -6,7 +6,7 @@ This document defines the architecture, security invariants, and documentation/r
 
 ## 1. Architecture Overview
 
-- `src/core/` — Pure Rust business logic (`api.rs`, `cli.rs`, `config.rs`, `engine.rs`, `i18n.rs`, `log.rs`, `quest.rs`, `token.rs`, `vault.rs`).
+- `src/core/` — Pure Rust business logic (`api.rs`, `config.rs`, `engine.rs`, `i18n.rs`, `log.rs`, `quest.rs`, `token.rs`, `vault.rs`).
 - `src/ui/` — GTK4 + Libadwaita UI (`mod.rs`, `accounts.rs`, `quests.rs`, `log.rs`, `settings.rs`, `shell.rs`, `design.rs`, `tray.rs`).
 - `tests/` — Integration tests (`core_tests.rs`, `quest_tests.rs`).
 
@@ -21,7 +21,6 @@ Discord-Quest-GTK/
 ├── src/
 │   ├── core/
 │   │   ├── api.rs                     # Discord REST API client
-│   │   ├── cli.rs                     # Headless CLI runner
 │   │   ├── config.rs                  # XDG settings & autostart
 │   │   ├── engine.rs                  # Quest execution engine
 │   │   ├── i18n.rs                    # 7-language localization

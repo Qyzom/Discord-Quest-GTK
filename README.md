@@ -4,7 +4,7 @@
 
 # QQuests (Discord-Quest-GTK)
 
-[![Version](https://img.shields.io/badge/Version-v0.1.2-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v0.1.0-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-GTK4_%2B_Libadwaita-blueviolet.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
@@ -46,7 +46,7 @@ Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK
 
 ### Prebuilt Releases
 
-Download the latest release from [**Releases**](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest) when available.
+Download `.AppImage`, `.deb`, `.rpm`, or `.tar.gz` packages from [**Releases**](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest).
 
 ### Building from Source
 

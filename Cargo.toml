@@ -1,6 +1,6 @@
 [package]
 name = "discord-quest-gtk"
-version = "0.1.2"
+version = "0.1.0"
 edition = "2021"
 rust-version = "1.82"
 description = "Native GTK4 / Libadwaita Discord Quest manager and auto-completer"
@@ -29,3 +29,27 @@ lto = "thin"
 codegen-units = 1
 strip = true
 panic = "abort"
+
+[package.metadata.deb]
+maintainer = "Qyzom <t0lotsmail@gmail.com>"
+copyright = "2026, Qyzom"
+license-file = ["LICENSE", "0"]
+extended-description = "Native Linux Discord Quest manager and auto-completer built with Rust, GTK4, and Libadwaita."
+depends = "$auto"
+section = "utils"
+priority = "optional"
+assets = [
+    ["target/release/discord-quest-gtk", "usr/bin/", "755"],
+    ["assets/io.github.qyzom.DiscordQuestGtk.desktop", "usr/share/applications/", "644"],
+    ["assets/icons/discord-quest-gtk.svg", "usr/share/icons/hicolor/scalable/apps/io.github.qyzom.DiscordQuestGtk.svg", "644"],
+    ["README.md", "usr/share/doc/discord-quest-gtk/README.md", "644"],
+]
+
+[package.metadata.generate-rpm]
+assets = [
+    { source = "target/release/discord-quest-gtk", dest = "/usr/bin/discord-quest-gtk", mode = "755" },
+    { source = "assets/io.github.qyzom.DiscordQuestGtk.desktop", dest = "/usr/share/applications/io.github.qyzom.DiscordQuestGtk.desktop", mode = "644" },
+    { source = "assets/icons/discord-quest-gtk.svg", dest = "/usr/share/icons/hicolor/scalable/apps/io.github.qyzom.DiscordQuestGtk.svg", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/discord-quest-gtk/LICENSE", mode = "644" },
+    { source = "README.md", dest = "/usr/share/doc/discord-quest-gtk/README.md", mode = "644" },
+]

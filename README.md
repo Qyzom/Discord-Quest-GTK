@@ -46,7 +46,7 @@ Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK
 
 ### Prebuilt Releases
 
-Download `.AppImage`, `.deb`, `.rpm`, or `.tar.gz` packages from [**Releases**](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest).
+Download `.AppImage`, `.deb`, or `.rpm` packages (`x86_64` / `aarch64`) from [**Releases**](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest).
 
 ### Building from Source
 

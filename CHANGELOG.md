@@ -12,4 +12,4 @@ All notable changes to **Discord-Quest-GTK** will be documented in this file.
 - 7-language UI localization (`en`, `ru`, `uk`, `de`, `es`, `fr`, `zh`), `ksni` system tray integration with dynamic language updates, `--minimized` autostart, and async GitHub Releases update check.
 
 ### Packaging & Release
-- Added automated Linux release packaging for `.AppImage`, `.deb`, `.rpm`, and `.tar.gz` with `SHA256SUMS.txt`.
+- Added automated Linux release packaging for `.AppImage`, `.deb`, and `.rpm` (`x86_64` and `aarch64`).

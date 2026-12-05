@@ -12,9 +12,19 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  release:
-    name: Build & Publish Linux Packages
-    runs-on: ubuntu-24.04
+  build:
+    name: Build Linux Packages (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            deb_arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            deb_arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -49,30 +59,22 @@ jobs:
         with:
           tool: cargo-deb,cargo-generate-rpm
 
-      - name: Package .deb, .rpm, .tar.gz, and .AppImage
+      - name: Package .deb, .rpm, and .AppImage
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           VERSION="${TAG#v}"
+          ARCH="${{ matrix.arch }}"
+          DEB_ARCH="${{ matrix.deb_arch }}"
           mkdir -p dist
 
           # 1. Debian package (.deb)
-          cargo deb --no-build --output "dist/discord-quest-gtk_${VERSION}-1_amd64.deb"
+          cargo deb --no-build --output "dist/discord-quest-gtk_${VERSION}-1_${DEB_ARCH}.deb"
 
           # 2. RPM package (.rpm)
-          cargo generate-rpm -o "dist/discord-quest-gtk-${VERSION}-1.x86_64.rpm"
+          cargo generate-rpm -o "dist/discord-quest-gtk-${VERSION}-1.${ARCH}.rpm"
 
-          # 3. Portable tarball (.tar.gz)
-          TAR_DIR="discord-quest-gtk-${VERSION}-x86_64-linux-gnu"
-          mkdir -p "dist/${TAR_DIR}"
-          cp target/release/discord-quest-gtk "dist/${TAR_DIR}/"
-          cp assets/io.github.qyzom.DiscordQuestGtk.desktop "dist/${TAR_DIR}/"
-          cp assets/icons/discord-quest-gtk.svg "dist/${TAR_DIR}/io.github.qyzom.DiscordQuestGtk.svg"
-          cp README.md LICENSE "dist/${TAR_DIR}/"
-          tar -C dist -czf "dist/${TAR_DIR}.tar.gz" "${TAR_DIR}"
-          rm -rf "dist/${TAR_DIR}"
-
-          # 4. AppImage (.AppImage)
+          # 3. AppImage (.AppImage)
           mkdir -p AppDir/usr/bin \
                    AppDir/usr/share/applications \
                    AppDir/usr/share/icons/hicolor/scalable/apps
@@ -89,13 +91,28 @@ jobs:
             'exec "${HERE}/usr/bin/discord-quest-gtk" "$@"' > AppDir/AppRun
           chmod +x AppDir/AppRun
 
-          wget -qO appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          wget -qO appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${ARCH}.AppImage"
           chmod +x appimagetool
-          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "dist/Discord-Quest-GTK-${VERSION}-x86_64.AppImage"
+          ARCH="${ARCH}" ./appimagetool --appimage-extract-and-run AppDir "dist/Discord-Quest-GTK-${VERSION}-${ARCH}.AppImage"
 
-          # 5. Checksums
-          (cd dist && sha256sum * > SHA256SUMS.txt)
           ls -lh dist/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.arch }}
+          path: dist/*
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publish GitHub Release
         env:
@@ -103,6 +120,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           VERSION="${TAG#v}"
+          ls -lh dist/
           printf '%s\n' \
             "### Highlights" \
             "- Native Linux GTK4 + Libadwaita GUI (\`QQuests\`) and headless CLI runner for Discord Quests." \
@@ -112,11 +130,9 @@ jobs:
             "- 7-language UI localization (\`en\`, \`ru\`, \`uk\`, \`de\`, \`es\`, \`fr\`, \`zh\`), \`ksni\` system tray integration, \`--minimized\` autostart, and async GitHub Releases update check." \
             "" \
             "### Packages" \
-            "- \`Discord-Quest-GTK-${VERSION}-x86_64.AppImage\` — Portable AppImage (x86_64)" \
-            "- \`discord-quest-gtk_${VERSION}-1_amd64.deb\` — Debian / Ubuntu package" \
-            "- \`discord-quest-gtk-${VERSION}-1.x86_64.rpm\` — Fedora / RHEL package" \
-            "- \`discord-quest-gtk-${VERSION}-x86_64-linux-gnu.tar.gz\` — Portable binary archive" \
-            "- \`SHA256SUMS.txt\` — SHA-256 checksums" \
+            "- **AppImage:** \`Discord-Quest-GTK-${VERSION}-x86_64.AppImage\`, \`Discord-Quest-GTK-${VERSION}-aarch64.AppImage\`" \
+            "- **Debian / Ubuntu:** \`discord-quest-gtk_${VERSION}-1_amd64.deb\`, \`discord-quest-gtk_${VERSION}-1_arm64.deb\`" \
+            "- **Fedora / RHEL:** \`discord-quest-gtk-${VERSION}-1.x86_64.rpm\`, \`discord-quest-gtk-${VERSION}-1.aarch64.rpm\`" \
             "" \
             "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/commits/${TAG}" > RELEASE_NOTES.md
 

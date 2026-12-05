@@ -23,7 +23,7 @@ Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK
 
 ## Overview
 
-**QQuests (Discord-Quest-GTK)** is a native Linux desktop and CLI application written in pure Rust (`gtk4` + `libadwaita`) to inspect, enroll in, and complete Discord Quests via Discord's REST API without downloading game binaries or running Electron wrappers.
+**QQuests (Discord-Quest-GTK)** is a native Linux desktop application written in pure Rust (`gtk4` + `libadwaita`) to inspect, enroll in, and complete Discord Quests via Discord's REST API without downloading game binaries or running Electron wrappers.
 
 <div align="center">
   <img src="assets/screenshots/quests.png" alt="QQuests Main Window" width="760" />
@@ -38,7 +38,7 @@ Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK
 - **Quest Strategies:** Supports `WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`, `PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, and `ACHIEVEMENT_IN_ACTIVITY` quests via `/video-progress` and `/heartbeat`.
 - **Realistic Pacing:** Configurable heartbeat jitter, warmup, and inter-quest delays (plus hardcoded `20–120s` start and pre-claim gaps).
 - **7-Language UI (`i18n`):** Native localization in English, Russian, Ukrainian, German, Spanish, French, and Chinese.
-- **System Tray & CLI:** Optional `ksni` StatusNotifierItem tray integration, `--minimized` autostart support, and headless CLI mode.
+- **System Tray & Autostart:** Optional `ksni` StatusNotifierItem tray integration and `--minimized` autostart support.
 
 ---
 
@@ -61,15 +61,10 @@ Requires Rust 1.82+, GTK4 (`libgtk-4-dev`), and Libadwaita (`libadwaita-1-dev`).
 
 ## Usage
 
-- **GUI:**
-  ```bash
-  discord-quest-gtk
-  discord-quest-gtk --minimized
-  ```
-- **CLI:**
-  ```bash
-  discord-quest-gtk --help
-  ```
+```bash
+discord-quest-gtk
+discord-quest-gtk --minimized
+```
 
 ---
 

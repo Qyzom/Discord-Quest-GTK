@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Build & Publish Linux Packages
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install GTK4 & Libadwaita dev libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-4-dev \
+            libadwaita-1-dev \
+            libdbus-1-dev \
+            pkg-config \
+            rpm \
+            desktop-file-utils \
+            wget
+
+      - name: Verify clippy and tests
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Install cargo-deb and cargo-generate-rpm
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deb,cargo-generate-rpm
+
+      - name: Package .deb, .rpm, .tar.gz, and .AppImage
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          mkdir -p dist
+
+          # 1. Debian package (.deb)
+          cargo deb --no-build --output "dist/discord-quest-gtk_${VERSION}-1_amd64.deb"
+
+          # 2. RPM package (.rpm)
+          cargo generate-rpm -o "dist/discord-quest-gtk-${VERSION}-1.x86_64.rpm"
+
+          # 3. Portable tarball (.tar.gz)
+          TAR_DIR="discord-quest-gtk-${VERSION}-x86_64-linux-gnu"
+          mkdir -p "dist/${TAR_DIR}"
+          cp target/release/discord-quest-gtk "dist/${TAR_DIR}/"
+          cp assets/io.github.qyzom.DiscordQuestGtk.desktop "dist/${TAR_DIR}/"
+          cp assets/icons/discord-quest-gtk.svg "dist/${TAR_DIR}/io.github.qyzom.DiscordQuestGtk.svg"
+          cp README.md LICENSE "dist/${TAR_DIR}/"
+          tar -C dist -czf "dist/${TAR_DIR}.tar.gz" "${TAR_DIR}"
+          rm -rf "dist/${TAR_DIR}"
+
+          # 4. AppImage (.AppImage)
+          mkdir -p AppDir/usr/bin \
+                   AppDir/usr/share/applications \
+                   AppDir/usr/share/icons/hicolor/scalable/apps
+          cp target/release/discord-quest-gtk AppDir/usr/bin/discord-quest-gtk
+          cp assets/io.github.qyzom.DiscordQuestGtk.desktop AppDir/usr/share/applications/
+          cp assets/io.github.qyzom.DiscordQuestGtk.desktop AppDir/
+          cp assets/icons/discord-quest-gtk.svg AppDir/usr/share/icons/hicolor/scalable/apps/io.github.qyzom.DiscordQuestGtk.svg
+          cp assets/icons/discord-quest-gtk.svg AppDir/io.github.qyzom.DiscordQuestGtk.svg
+          cp assets/icons/discord-quest-gtk.svg AppDir/.DirIcon
+          printf '%s\n' \
+            '#!/usr/bin/env sh' \
+            'HERE="$(dirname "$(readlink -f "${0}")")"' \
+            'export PATH="${HERE}/usr/bin:${PATH}"' \
+            'exec "${HERE}/usr/bin/discord-quest-gtk" "$@"' > AppDir/AppRun
+          chmod +x AppDir/AppRun
+
+          wget -qO appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "dist/Discord-Quest-GTK-${VERSION}-x86_64.AppImage"
+
+          # 5. Checksums
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          printf '%s\n' \
+            "### Highlights" \
+            "- Native Linux GTK4 + Libadwaita GUI (\`QQuests\`) and headless CLI runner for Discord Quests." \
+            "- Automatic local token discovery across Discord clients and forks (Stable, PTB, Canary, Vesktop, Vencord, Equibop, Flatpak/Snap)." \
+            "- Opt-in AES-256-GCM encrypted token vault (\`tokens.enc\`) with zeroized plaintext buffers and derived keys." \
+            "- Supported quest strategies: \`WATCH_VIDEO\`, \`WATCH_VIDEO_ON_MOBILE\`, \`PLAY_ON_DESKTOP\`, \`STREAM_ON_DESKTOP\`, and \`ACHIEVEMENT_IN_ACTIVITY\` with realistic jittered heartbeat pacing and antifraud guards." \
+            "- 7-language UI localization (\`en\`, \`ru\`, \`uk\`, \`de\`, \`es\`, \`fr\`, \`zh\`), \`ksni\` system tray integration, \`--minimized\` autostart, and async GitHub Releases update check." \
+            "" \
+            "### Packages" \
+            "- \`Discord-Quest-GTK-${VERSION}-x86_64.AppImage\` — Portable AppImage (x86_64)" \
+            "- \`discord-quest-gtk_${VERSION}-1_amd64.deb\` — Debian / Ubuntu package" \
+            "- \`discord-quest-gtk-${VERSION}-1.x86_64.rpm\` — Fedora / RHEL package" \
+            "- \`discord-quest-gtk-${VERSION}-x86_64-linux-gnu.tar.gz\` — Portable binary archive" \
+            "- \`SHA256SUMS.txt\` — SHA-256 checksums" \
+            "" \
+            "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/commits/${TAG}" > RELEASE_NOTES.md
+
+          gh release create "${TAG}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Discord-Quest-GTK ${TAG}" \
+            --notes-file RELEASE_NOTES.md

@@ -21,19 +21,19 @@ use crate::core::token::SecretToken;
 /// Discord's own heartbeat cadence for desktop/activity quests.
 const HEARTBEAT: Duration = Duration::from_secs(30);
 /// Randomized heartbeat window for realistic pacing. Discord credits the wall
-/// clock between beats, so a ±20% spread changes nothing on their side.
-const HEARTBEAT_MIN_S: u64 = 26;
-const HEARTBEAT_MAX_S: u64 = 38;
+/// clock between beats, so a wider spread reduces robotic periodicity.
+const HEARTBEAT_MIN_S: u64 = 28;
+const HEARTBEAT_MAX_S: u64 = 52;
 /// Delay before the first quest of a pass and between two quests.
-const START_GAP_S: (u64, u64) = (20, 120);
-/// Delay between enrolling and the first heartbeat, like a game loading.
-const WARMUP_S: (u64, u64) = (5, 30);
-const BETWEEN_QUESTS_S: (u64, u64) = (45, 240);
+const START_GAP_S: (u64, u64) = (45, 240);
+/// Delay between enrolling and the first heartbeat/video tick, like loading.
+const WARMUP_S: (u64, u64) = (15, 75);
+const BETWEEN_QUESTS_S: (u64, u64) = (180, 600);
 /// Delay between "Discord says completed" and the claim request.
-const CLAIM_GAP_S: (u64, u64) = (20, 120);
-/// Video progress ticks are 7–9.5 seconds, like the native player.
-const VIDEO_TICK_MIN_MS: u64 = 7_000;
-const VIDEO_TICK_MAX_MS: u64 = 9_500;
+const CLAIM_GAP_S: (u64, u64) = (45, 240);
+/// Video progress ticks are 8–15 seconds for irregular player updates.
+const VIDEO_TICK_MIN_MS: u64 = 8_000;
+const VIDEO_TICK_MAX_MS: u64 = 15_000;
 /// Give up on a quest after this much wall clock beyond its target.
 const GRACE: Duration = Duration::from_secs(300);
 /// Consecutive network failures before a job is abandoned.
@@ -525,6 +525,7 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                 &quest_id,
                 &task_name,
                 target,
+                pacing,
                 &stop,
                 &emit,
                 &account_key,
@@ -667,11 +668,15 @@ fn run_video(
     quest_id: &str,
     task_name: &str,
     target: f64,
+    pacing: Pacing,
     stop: &Arc<AtomicBool>,
     emit: &Arc<impl Fn(EngineEvent) + Send>,
     account_key: &str,
     job: &mut Job,
 ) -> Result<(), ApiError> {
+    if !sleep_interruptible(pacing.warmup(), stop) {
+        return Ok(());
+    }
     let mut value = job.quest.progress_value(task_name);
     let deadline = Instant::now() + Duration::from_secs(target.max(0.0) as u64) + GRACE;
     let mut failures = 0u32;
@@ -684,7 +689,12 @@ fn run_video(
         if !sleep_interruptible(Duration::from_millis(tick), stop) {
             break;
         }
-        let next_value = (value + tick as f64 / 1000.0).min(target);
+        let advance_ratio = if pacing.realistic {
+            jitter_ms(85, 100) as f64 / 100.0
+        } else {
+            1.0
+        };
+        let next_value = (value + (tick as f64 / 1000.0) * advance_ratio).min(target);
         match api.video_progress(quest_id, next_value) {
             Ok(status) => {
                 failures = 0;
@@ -878,7 +888,7 @@ fn rand_secs(min: u64, max: u64) -> Duration {
 }
 
 fn jitter_ms(min: u64, max: u64) -> u64 {
-    // A tiny xorshift seeded from the clock: no rand dependency for this.
+    // Xorshift64 seeded via OS entropy (`getrandom`) per thread.
     use std::cell::Cell;
     thread_local! {
         static STATE: Cell<u64> = const { Cell::new(0) };
@@ -886,7 +896,13 @@ fn jitter_ms(min: u64, max: u64) -> u64 {
     STATE.with(|state| {
         let mut value = state.get();
         if value == 0 {
-            value = now_epoch() as u64 ^ (Instant::now().elapsed().as_nanos() as u64) | 1;
+            let mut seed = [0u8; 8];
+            if getrandom::getrandom(&mut seed).is_ok() {
+                value = u64::from_le_bytes(seed);
+            }
+            if value == 0 {
+                value = (now_epoch() as u64) | 1;
+            }
         }
         value ^= value << 13;
         value ^= value >> 7;

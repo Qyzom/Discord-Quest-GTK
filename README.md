@@ -36,7 +36,7 @@ Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK
 - **Automatic Token Discovery:** Scans local Discord clients (Stable, PTB, Canary, Vesktop, Vencord, Flatpak/Snap) for active session tokens.
 - **Encrypted Token Vault (`tokens.enc`):** Opt-in AES-256-GCM encrypted on-disk token storage (`0600`) when **Remember accounts** is enabled in Settings.
 - **Quest Strategies:** Supports `WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`, `PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, and `ACHIEVEMENT_IN_ACTIVITY` quests via `/video-progress` and `/heartbeat`.
-- **Realistic Pacing:** Configurable heartbeat jitter, warmup, and inter-quest delays (plus hardcoded `20–120s` start and pre-claim gaps).
+- **Realistic Pacing:** Configurable heartbeat jitter (`28–52s`), warmup (`15–75s`), and inter-quest delays (`180–600s`), plus `45–240s` start and pre-claim gaps.
 - **7-Language UI (`i18n`):** Native localization in English, Russian, Ukrainian, German, Spanish, French, and Chinese.
 - **System Tray & Autostart:** Optional `ksni` StatusNotifierItem tray integration and `--minimized` autostart support.
 

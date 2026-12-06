@@ -129,11 +129,11 @@ impl Default for Settings {
             run_activity: true,
             only_orbs: false,
             remember_accounts: false,
-            heartbeat_min_s: 26,
-            heartbeat_max_s: 38,
-            between_min_s: 45,
-            between_max_s: 240,
-            warmup_max_s: 30,
+            heartbeat_min_s: 28,
+            heartbeat_max_s: 52,
+            between_min_s: 180,
+            between_max_s: 600,
+            warmup_max_s: 75,
             auto_poll_minutes: 0,
         }
     }

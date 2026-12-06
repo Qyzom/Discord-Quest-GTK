@@ -308,7 +308,7 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         i18n::settings_gap_min(lang),
         state.settings.borrow().between_min_s as f64,
         0.0,
-        600.0,
+        900.0,
         5.0,
     );
     {
@@ -325,7 +325,7 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         i18n::settings_gap_max(lang),
         state.settings.borrow().between_max_s as f64,
         0.0,
-        900.0,
+        1800.0,
         5.0,
     );
     {
@@ -342,7 +342,7 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         i18n::settings_warmup_max(lang),
         state.settings.borrow().warmup_max_s as f64,
         0.0,
-        120.0,
+        300.0,
         1.0,
     );
     {

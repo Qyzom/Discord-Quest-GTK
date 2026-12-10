@@ -54,7 +54,7 @@ fn token_regex() -> &'static Regex {
             r"(?x)
             mfa\.[A-Za-z0-9_-]{80,90}
             |
-            [A-Za-z0-9_-]{24,32}\.[A-Za-z0-9_-]{6,7}\.[A-Za-z0-9_-]{25,45}
+            [A-Za-z0-9_-]{23,32}\.[A-Za-z0-9_-]{6,7}\.[A-Za-z0-9_-]{25,45}
             ",
         )
         .expect("token redaction regex is valid")

@@ -27,11 +27,11 @@ pub fn render(state: &Rc<State>) {
             .title(i18n::accounts_group_title(lang))
             .description(i18n::accounts_group_desc(lang))
             .build();
-        let rows: Rc<std::cell::RefCell<Vec<adw::ExpanderRow>>> =
+        let rows: Rc<std::cell::RefCell<Vec<glib::WeakRef<adw::ExpanderRow>>>> =
             Rc::new(std::cell::RefCell::new(Vec::new()));
         for account in accounts.iter() {
             let row = build_account_row(state, account, show_paths, lang);
-            rows.borrow_mut().push(row.clone());
+            rows.borrow_mut().push(row.downgrade());
             group.add(&row);
         }
         let info_row = adw::ActionRow::builder()
@@ -42,15 +42,23 @@ pub fn render(state: &Rc<State>) {
         info_row.set_activatable(false);
         group.add(&info_row);
         // Accordion: allow at most one expanded account card at a time.
-        for (idx, row) in rows.borrow().iter().enumerate() {
+        let count = rows.borrow().len();
+        for idx in 0..count {
+            let Some(row) = rows.borrow()[idx].upgrade() else {
+                continue;
+            };
             let rows = rows.clone();
             row.connect_expanded_notify(move |current| {
                 if !current.is_expanded() {
                     return;
                 }
-                for (other_idx, other) in rows.borrow().iter().enumerate() {
-                    if other_idx != idx && other.is_expanded() {
-                        other.set_expanded(false);
+                for (other_idx, weak_other) in rows.borrow().iter().enumerate() {
+                    if other_idx != idx {
+                        if let Some(other) = weak_other.upgrade() {
+                            if other.is_expanded() {
+                                other.set_expanded(false);
+                            }
+                        }
                     }
                 }
             });

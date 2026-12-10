@@ -107,6 +107,20 @@ pub struct Settings {
     pub warmup_max_s: u64,
     /// Background auto-poll interval in minutes (0 = disabled).
     pub auto_poll_minutes: u32,
+    /// Maximum quests to complete per account per day (0 = unlimited).
+    pub max_quests_per_day: u32,
+    /// Random +/- jitter applied to `max_quests_per_day`.
+    pub daily_limit_jitter: u32,
+    /// Restrict autonomous quest runs to a local time-of-day window.
+    pub active_hours_enabled: bool,
+    pub active_start_hour: u8,
+    pub active_end_hour: u8,
+    /// Random +/- offset in minutes applied to active window boundaries.
+    pub active_window_jitter_min: u32,
+    /// Take a longer break after completing this many quests in a pass (0 = disabled).
+    pub session_break_after: u32,
+    pub session_break_min_s: u64,
+    pub session_break_max_s: u64,
 }
 
 impl Default for Settings {
@@ -135,6 +149,15 @@ impl Default for Settings {
             between_max_s: 600,
             warmup_max_s: 75,
             auto_poll_minutes: 0,
+            max_quests_per_day: 0,
+            daily_limit_jitter: 1,
+            active_hours_enabled: false,
+            active_start_hour: 9,
+            active_end_hour: 23,
+            active_window_jitter_min: 30,
+            session_break_after: 3,
+            session_break_min_s: 600,
+            session_break_max_s: 1800,
         }
     }
 }
@@ -145,7 +168,24 @@ impl Settings {
         let Ok(bytes) = fs::read(&path) else {
             return Self::default();
         };
-        serde_json::from_slice(&bytes).unwrap_or_else(|_| Self::default())
+        let mut settings: Self = serde_json::from_slice(&bytes).unwrap_or_else(|_| Self::default());
+        settings.normalize();
+        settings
+    }
+
+    pub fn normalize(&mut self) {
+        self.heartbeat_min_s = self.heartbeat_min_s.max(5);
+        if self.heartbeat_max_s < self.heartbeat_min_s {
+            self.heartbeat_max_s = self.heartbeat_min_s;
+        }
+        if self.between_max_s < self.between_min_s {
+            self.between_max_s = self.between_min_s;
+        }
+        if self.session_break_max_s < self.session_break_min_s {
+            self.session_break_max_s = self.session_break_min_s;
+        }
+        self.active_start_hour = self.active_start_hour.min(23);
+        self.active_end_hour = self.active_end_hour.min(23);
     }
 
     pub fn save(&self) -> io::Result<()> {
@@ -176,10 +216,15 @@ impl Settings {
         let exe = std::env::current_exe()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|_| "discord-quest-gtk".to_string());
-        let exec_line = if self.start_minimized {
-            format!("{exe} --minimized")
+        let quoted_exe = if exe.contains(' ') && !exe.starts_with('"') {
+            format!("\"{exe}\"")
         } else {
             exe
+        };
+        let exec_line = if self.start_minimized {
+            format!("{quoted_exe} --minimized")
+        } else {
+            quoted_exe
         };
         let content = format!(
             "[Desktop Entry]\n\
@@ -192,6 +237,77 @@ impl Settings {
              X-GNOME-Autostart-enabled=true\n"
         );
         fs::write(path, content)
+    }
+}
+
+pub fn daily_stats_path() -> PathBuf {
+    app_config_dir().join("daily_stats.json")
+}
+
+/// Returns `(YYYY-MM-DD, minutes_since_midnight)` in the user's local timezone.
+pub fn local_date_and_minutes() -> (String, u32) {
+    if let Ok(now) = glib::DateTime::now_local() {
+        let date = now
+            .format("%Y-%m-%d")
+            .map(|s| s.to_string())
+            .unwrap_or_else(|_| "1970-01-01".to_string());
+        let minutes = (now.hour().max(0) as u32) * 60 + (now.minute().max(0) as u32);
+        return (date, minutes);
+    }
+    ("1970-01-01".to_string(), 0)
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DailyAccountStat {
+    pub date: String,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DailyStats {
+    #[serde(default)]
+    pub accounts: std::collections::HashMap<String, DailyAccountStat>,
+}
+
+impl DailyStats {
+    pub fn load() -> Self {
+        let path = daily_stats_path();
+        let Ok(bytes) = fs::read(&path) else {
+            return Self::default();
+        };
+        serde_json::from_slice(&bytes).unwrap_or_default()
+    }
+
+    pub fn save(&self) -> io::Result<()> {
+        let dir = app_config_dir();
+        fs::create_dir_all(&dir)?;
+        let target = daily_stats_path();
+        let temporary = dir.join("daily_stats.json.tmp");
+        let payload = serde_json::to_vec_pretty(self)
+            .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
+
+        fs::write(&temporary, payload)?;
+        set_private_permissions(&temporary)?;
+        fs::rename(&temporary, &target)?;
+        Ok(())
+    }
+
+    pub fn count_for(&self, account_key: &str, date: &str) -> u32 {
+        self.accounts
+            .get(account_key)
+            .filter(|entry| entry.date == date)
+            .map(|entry| entry.count)
+            .unwrap_or(0)
+    }
+
+    pub fn increment(&mut self, account_key: &str, date: &str) -> u32 {
+        let entry = self.accounts.entry(account_key.to_string()).or_default();
+        if entry.date != date {
+            entry.date = date.to_string();
+            entry.count = 0;
+        }
+        entry.count = entry.count.saturating_add(1);
+        entry.count
     }
 }
 

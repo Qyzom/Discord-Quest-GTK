@@ -277,16 +277,6 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         120.0,
         1.0,
     );
-    {
-        let settings = state.settings();
-        hb_min_row.connect_value_notify(move |row| {
-            let mut s = settings.borrow_mut();
-            s.heartbeat_min_s = row.value() as u64;
-            let _ = s.save();
-        });
-    }
-    antifraud.add(&hb_min_row);
-
     let hb_max_row = spin_row(
         i18n::settings_hb_max(lang),
         state.settings.borrow().heartbeat_max_s as f64,
@@ -296,9 +286,30 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     );
     {
         let settings = state.settings();
-        hb_max_row.connect_value_notify(move |row| {
+        let hb_max = hb_max_row.clone();
+        hb_min_row.connect_value_notify(move |row| {
+            let val = row.value() as u64;
+            if hb_max.value() < val as f64 {
+                hb_max.set_value(val as f64);
+            }
             let mut s = settings.borrow_mut();
-            s.heartbeat_max_s = row.value() as u64;
+            s.heartbeat_min_s = val;
+            s.heartbeat_max_s = s.heartbeat_max_s.max(val);
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&hb_min_row);
+    {
+        let settings = state.settings();
+        let hb_min = hb_min_row.clone();
+        hb_max_row.connect_value_notify(move |row| {
+            let val = row.value() as u64;
+            if hb_min.value() > val as f64 {
+                hb_min.set_value(val as f64);
+            }
+            let mut s = settings.borrow_mut();
+            s.heartbeat_max_s = val;
+            s.heartbeat_min_s = s.heartbeat_min_s.min(val);
             let _ = s.save();
         });
     }
@@ -311,16 +322,6 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         900.0,
         5.0,
     );
-    {
-        let settings = state.settings();
-        gap_min_row.connect_value_notify(move |row| {
-            let mut s = settings.borrow_mut();
-            s.between_min_s = row.value() as u64;
-            let _ = s.save();
-        });
-    }
-    antifraud.add(&gap_min_row);
-
     let gap_max_row = spin_row(
         i18n::settings_gap_max(lang),
         state.settings.borrow().between_max_s as f64,
@@ -330,9 +331,30 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     );
     {
         let settings = state.settings();
-        gap_max_row.connect_value_notify(move |row| {
+        let gap_max = gap_max_row.clone();
+        gap_min_row.connect_value_notify(move |row| {
+            let val = row.value() as u64;
+            if gap_max.value() < val as f64 {
+                gap_max.set_value(val as f64);
+            }
             let mut s = settings.borrow_mut();
-            s.between_max_s = row.value() as u64;
+            s.between_min_s = val;
+            s.between_max_s = s.between_max_s.max(val);
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&gap_min_row);
+    {
+        let settings = state.settings();
+        let gap_min = gap_min_row.clone();
+        gap_max_row.connect_value_notify(move |row| {
+            let val = row.value() as u64;
+            if gap_min.value() > val as f64 {
+                gap_min.set_value(val as f64);
+            }
+            let mut s = settings.borrow_mut();
+            s.between_max_s = val;
+            s.between_min_s = s.between_min_s.min(val);
             let _ = s.save();
         });
     }
@@ -354,6 +376,123 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         });
     }
     antifraud.add(&warmup_row);
+
+    let session_break_row = spin_row(
+        i18n::settings_session_break_after(lang),
+        state.settings.borrow().session_break_after as f64,
+        0.0,
+        20.0,
+        1.0,
+    );
+    {
+        let settings = state.settings();
+        session_break_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.session_break_after = row.value() as u32;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&session_break_row);
+
+    let daily_limit_row = spin_row(
+        i18n::settings_daily_limit(lang),
+        state.settings.borrow().max_quests_per_day as f64,
+        0.0,
+        50.0,
+        1.0,
+    );
+    {
+        let settings = state.settings();
+        daily_limit_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.max_quests_per_day = row.value() as u32;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&daily_limit_row);
+
+    let daily_jitter_row = spin_row(
+        i18n::settings_daily_jitter(lang),
+        state.settings.borrow().daily_limit_jitter as f64,
+        0.0,
+        10.0,
+        1.0,
+    );
+    {
+        let settings = state.settings();
+        daily_jitter_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.daily_limit_jitter = row.value() as u32;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&daily_jitter_row);
+
+    let active_hours_row = adw::SwitchRow::builder()
+        .title(i18n::settings_active_hours_title(lang))
+        .subtitle(i18n::settings_active_hours_sub(lang))
+        .active(state.settings.borrow().active_hours_enabled)
+        .build();
+    {
+        let settings = state.settings();
+        active_hours_row.connect_active_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.active_hours_enabled = row.is_active();
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&active_hours_row);
+
+    let active_start_row = spin_row(
+        i18n::settings_active_start(lang),
+        state.settings.borrow().active_start_hour as f64,
+        0.0,
+        23.0,
+        1.0,
+    );
+    {
+        let settings = state.settings();
+        active_start_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.active_start_hour = row.value() as u8;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&active_start_row);
+
+    let active_end_row = spin_row(
+        i18n::settings_active_end(lang),
+        state.settings.borrow().active_end_hour as f64,
+        0.0,
+        23.0,
+        1.0,
+    );
+    {
+        let settings = state.settings();
+        active_end_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.active_end_hour = row.value() as u8;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&active_end_row);
+
+    let active_jitter_row = spin_row(
+        i18n::settings_active_jitter(lang),
+        state.settings.borrow().active_window_jitter_min as f64,
+        0.0,
+        120.0,
+        5.0,
+    );
+    {
+        let settings = state.settings();
+        active_jitter_row.connect_value_notify(move |row| {
+            let mut s = settings.borrow_mut();
+            s.active_window_jitter_min = row.value() as u32;
+            let _ = s.save();
+        });
+    }
+    antifraud.add(&active_jitter_row);
     page.add(&antifraud);
 
     // --- Discovery ---------------------------------------------------------
@@ -474,7 +613,10 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
 
     let version_row = adw::ActionRow::builder()
         .title(escape(i18n::settings_version_title(lang)))
-        .subtitle(escape(&format!("QQuests {} · MIT", env!("CARGO_PKG_VERSION"))))
+        .subtitle(escape(&format!(
+            "QQuests {} · MIT",
+            env!("CARGO_PKG_VERSION")
+        )))
         .build();
     version_row.add_prefix(&gtk::Image::from_icon_name("help-about-symbolic"));
     version_row.set_activatable(false);

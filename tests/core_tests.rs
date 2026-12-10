@@ -267,3 +267,68 @@ fn api_error_messages_are_redacted_too() {
     let network = ApiError::Network(format!("POST https://discord.com/{token}"));
     assert!(!network.message().contains(&token));
 }
+
+#[test]
+fn stored_token_debug_is_redacted() {
+    use discord_quest_gtk::core::vault::StoredToken;
+
+    let tok = token_for(UID_A);
+    let stored = StoredToken {
+        user_id: Some(123456),
+        token: tok.clone(),
+        client_name: "Discord".to_string(),
+    };
+    let dbg = format!("{stored:?}");
+    assert!(!dbg.contains(&tok));
+    assert!(dbg.contains("[token redacted]"));
+}
+
+#[test]
+fn seventeen_digit_snowflake_token_is_redacted_and_extracted() {
+    let tok = token_for("12345678901234567");
+    let first_part = tok.split('.').next().unwrap();
+    assert_eq!(first_part.len(), 23);
+
+    let redacted = log::redact(&format!("token={tok}"));
+    assert!(!redacted.contains(&tok));
+    assert!(redacted.contains("[token redacted]"));
+
+    let extracted = token::extract_tokens(tok.as_bytes());
+    assert_eq!(extracted, vec![tok]);
+}
+
+#[test]
+fn active_hours_and_daily_limit_behave_as_expected() {
+    use discord_quest_gtk::core::config::Settings;
+    use discord_quest_gtk::core::engine::{effective_daily_limit, is_within_active_hours};
+
+    // Normal daytime window 09:00..23:00
+    assert!(is_within_active_hours(9, 23, 12 * 60, 0, 0));
+    assert!(!is_within_active_hours(9, 23, 8 * 60 + 59, 0, 0));
+    assert!(!is_within_active_hours(9, 23, 23 * 60, 0, 0));
+
+    // Overnight window 22:00..06:00
+    assert!(is_within_active_hours(22, 6, 23 * 60, 0, 0));
+    assert!(is_within_active_hours(22, 6, 3 * 60, 0, 0));
+    assert!(!is_within_active_hours(22, 6, 12 * 60, 0, 0));
+
+    // Daily limit determinism and bounds
+    assert_eq!(effective_daily_limit(0, 2, "acc1", "2026-12-10"), 0);
+    let lim = effective_daily_limit(5, 2, "acc1", "2026-12-10");
+    assert!((3..=7).contains(&lim));
+    assert_eq!(lim, effective_daily_limit(5, 2, "acc1", "2026-12-10"));
+
+    // Settings normalize clamps min <= max
+    let mut s = Settings {
+        heartbeat_min_s: 60,
+        heartbeat_max_s: 20,
+        between_min_s: 300,
+        between_max_s: 100,
+        active_start_hour: 99,
+        ..Settings::default()
+    };
+    s.normalize();
+    assert_eq!(s.heartbeat_max_s, 60);
+    assert_eq!(s.between_max_s, 300);
+    assert_eq!(s.active_start_hour, 23);
+}

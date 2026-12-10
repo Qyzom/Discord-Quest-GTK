@@ -4,12 +4,14 @@
 
 # QQuests (Discord-Quest-GTK)
 
-[![Version](https://img.shields.io/badge/Version-v0.1.0-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.0.0-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-GTK4_%2B_Libadwaita-blueviolet.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
 
 Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK4**, and **Libadwaita**.
+
+> **Status:** Actively maintained as long as this repository is not archived. The project is intentionally small and self-contained, so it does not require frequent updates — patches are released primarily when Discord's anti-fraud or quest API changes.
 
 </div>
 
@@ -36,7 +38,7 @@ Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK
 - **Automatic Token Discovery:** Scans local Discord clients (Stable, PTB, Canary, Vesktop, Vencord, Flatpak/Snap) for active session tokens.
 - **Encrypted Token Vault (`tokens.enc`):** Opt-in AES-256-GCM encrypted on-disk token storage (`0600`) when **Remember accounts** is enabled in Settings.
 - **Quest Strategies:** Supports `WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`, `PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, and `ACHIEVEMENT_IN_ACTIVITY` quests via `/video-progress` and `/heartbeat`.
-- **Realistic Pacing:** Configurable heartbeat jitter (`28–52s`), warmup (`15–75s`), and inter-quest delays (`180–600s`), plus `45–240s` start and pre-claim gaps.
+- **Realistic Pacing & Time Spoofing:** Configurable heartbeat jitter (`28–52s`), warmup (`15–75s`), inter-quest delays (`180–600s`), start/pre-claim gaps (`45–240s`), daily quest limits with per-day jitter, local active-hours windows with boundary jitter, session breaks, and jittered auto-polling.
 - **7-Language UI (`i18n`):** Native localization in English, Russian, Ukrainian, German, Spanish, French, and Chinese.
 - **System Tray & Autostart:** Optional `ksni` StatusNotifierItem tray integration and `--minimized` autostart support.
 

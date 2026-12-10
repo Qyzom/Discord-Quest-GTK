@@ -395,7 +395,8 @@ impl DiscordApi {
             .headers()
             .get("retry-after")
             .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.parse::<f64>().ok());
+            .and_then(|value| value.parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value >= 0.0);
 
         let body: Option<DiscordErrorBody> = response.json().ok();
         let message = body
@@ -410,10 +411,14 @@ impl DiscordApi {
 
         match status {
             _ if wants_captcha => Err(ApiError::Captcha),
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(ApiError::Unauthorized),
+            StatusCode::UNAUTHORIZED => Err(ApiError::Unauthorized),
             StatusCode::TOO_MANY_REQUESTS => Err(ApiError::RateLimited {
                 retry_after: retry_after
-                    .or_else(|| body.as_ref().and_then(|body| body.retry_after))
+                    .or_else(|| {
+                        body.as_ref()
+                            .and_then(|body| body.retry_after)
+                            .filter(|value| value.is_finite() && *value >= 0.0)
+                    })
                     .unwrap_or(5.0),
             }),
             _ => Err(ApiError::Http {
@@ -431,6 +436,9 @@ pub fn verify(token: &SecretToken) -> Result<Identity, ApiError> {
 
 /// Downloads a user's avatar image bytes from Discord CDN.
 pub fn fetch_avatar(url: &str) -> Option<Vec<u8>> {
+    if !url.starts_with("https://cdn.discordapp.com/") {
+        return None;
+    }
     let client = Client::builder().timeout(Duration::from_secs(8)).build().ok()?;
     let resp = client.get(url).send().ok()?;
     if !resp.status().is_success() {

@@ -14,6 +14,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::core::api::{ApiError, DiscordApi};
+use crate::core::config::{local_date_and_minutes, DailyStats};
 use crate::core::log::LogEntry;
 use crate::core::quest::{now_epoch, parse_rfc3339, Quest, Strategy, TaskChoice};
 use crate::core::token::SecretToken;
@@ -55,6 +56,9 @@ pub struct Pacing {
     pub between_min_s: u64,
     pub between_max_s: u64,
     pub warmup_max_s: u64,
+    pub session_break_after: u32,
+    pub session_break_min_s: u64,
+    pub session_break_max_s: u64,
 }
 
 impl Pacing {
@@ -65,6 +69,9 @@ impl Pacing {
         between_min_s: 2,
         between_max_s: 2,
         warmup_max_s: 0,
+        session_break_after: 0,
+        session_break_min_s: 0,
+        session_break_max_s: 0,
     };
     pub const REALISTIC: Self = Self {
         realistic: true,
@@ -73,6 +80,9 @@ impl Pacing {
         between_min_s: BETWEEN_QUESTS_S.0,
         between_max_s: BETWEEN_QUESTS_S.1,
         warmup_max_s: WARMUP_S.1,
+        session_break_after: 3,
+        session_break_min_s: 600,
+        session_break_max_s: 1800,
     };
 
     fn first_gap(self) -> Duration {
@@ -115,6 +125,16 @@ impl Pacing {
     fn before_claim(self) -> Duration {
         if self.realistic {
             rand_secs(CLAIM_GAP_S.0, CLAIM_GAP_S.1)
+        } else {
+            Duration::ZERO
+        }
+    }
+
+    fn session_break(self) -> Duration {
+        if self.realistic && self.session_break_after > 0 && self.session_break_max_s > 0 {
+            let min = self.session_break_min_s;
+            let max = self.session_break_max_s.max(min);
+            rand_secs(min, max)
         } else {
             Duration::ZERO
         }
@@ -242,6 +262,12 @@ pub struct RunConfig {
     pub only_quest: Option<String>,
     /// Realistic gaps and drifting heartbeats, or the fixed fast cadence.
     pub pacing: Pacing,
+    pub max_quests_per_day: u32,
+    pub daily_limit_jitter: u32,
+    pub active_hours_enabled: bool,
+    pub active_start_hour: u8,
+    pub active_end_hour: u8,
+    pub active_window_jitter_min: u32,
     pub stop: Arc<AtomicBool>,
 }
 
@@ -395,11 +421,44 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         jobs.len()
     ))));
 
-    let mut dm_stream_key: Option<Result<String, ApiError>> = None;
-    let mut guild_stream_key: Option<Result<String, ApiError>> = None;
+    let mut dm_stream_key: Option<String> = None;
+    let mut guild_stream_key: Option<String> = None;
     let user_id = config.user_id.clone();
     let pacing = config.pacing;
     let mut started_any = false;
+    let mut completed_in_pass = 0u32;
+    let (today, now_min) = local_date_and_minutes();
+    let mut daily_stats = DailyStats::load();
+
+    if !single_mode && config.active_hours_enabled {
+        let (start_off, end_off) =
+            daily_window_offsets(config.active_window_jitter_min, &account_key, &today);
+        if !is_within_active_hours(
+            config.active_start_hour,
+            config.active_end_hour,
+            now_min,
+            start_off,
+            end_off,
+        ) {
+            emit(EngineEvent::Log(LogEntry::info(format!(
+                "{who}: outside active hours ({:02}:00–{:02}:00 ±{}m), skipping pass",
+                config.active_start_hour, config.active_end_hour, config.active_window_jitter_min
+            ))));
+            emit(EngineEvent::Finished { account_key });
+            return;
+        }
+    }
+
+    let daily_limit = if !single_mode && config.max_quests_per_day > 0 {
+        Some(effective_daily_limit(
+            config.max_quests_per_day,
+            config.daily_limit_jitter,
+            &account_key,
+            &today,
+        ))
+    } else {
+        None
+    };
 
     // The feed always arrives in the same order. A person works through quests
     // in whatever order they feel like, so realistic pacing shuffles the pass.
@@ -414,6 +473,20 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         }
         if !job_should_run(&jobs[index]) {
             continue;
+        }
+        if jobs[index].view.completed && !config.claim_rewards {
+            continue;
+        }
+        if !jobs[index].view.completed {
+            if let Some(limit) = daily_limit {
+                let done_today = daily_stats.count_for(&account_key, &today);
+                if done_today >= limit {
+                    emit(EngineEvent::Log(LogEntry::info(format!(
+                        "{who}: daily quest limit reached ({done_today}/{limit}), stopping pass"
+                    ))));
+                    break;
+                }
+            }
         }
         let strategy_allowed = match jobs[index].choice.as_ref().map(|c| c.strategy) {
             Some(Strategy::Video) => config.run_video,
@@ -436,10 +509,26 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
 
         // A person does not start the next quest on the second the previous one
         // ended, and does not start the first one the moment the app opens.
-        let gap = if started_any {
-            pacing.between_quests()
-        } else {
+        let gap = if !started_any {
             pacing.first_gap()
+        } else if pacing.realistic
+            && pacing.session_break_after > 0
+            && completed_in_pass > 0
+            && completed_in_pass % pacing.session_break_after == 0
+        {
+            let brk = pacing.session_break();
+            if !brk.is_zero() {
+                emit(EngineEvent::Log(LogEntry::info(format!(
+                    "{who}: taking a {}s session break after {completed_in_pass} quests",
+                    brk.as_secs()
+                ))));
+                if !sleep_interruptible(brk, &stop) {
+                    break;
+                }
+            }
+            Duration::ZERO
+        } else {
+            pacing.between_quests()
         };
         if !gap.is_zero() {
             emit(EngineEvent::Log(LogEntry::info(format!(
@@ -538,16 +627,23 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                 } else {
                     &mut dm_stream_key
                 };
-                if cached.is_none() {
-                    *cached = Some(api.stream_key_for(&user_id, prefer_guild));
-                }
-                match cached.as_ref().and_then(|key| key.as_ref().ok()) {
-                    Some(key) => run_heartbeat(
+                let key_res = match cached.as_ref() {
+                    Some(key) => Ok(key.clone()),
+                    None => match api.stream_key_for(&user_id, prefer_guild) {
+                        Ok(key) => {
+                            *cached = Some(key.clone());
+                            Ok(key)
+                        }
+                        Err(err) => Err(err),
+                    },
+                };
+                match key_res {
+                    Ok(key) => run_heartbeat(
                         &api,
                         &quest_id,
                         &task_name,
                         &application_id,
-                        key,
+                        &key,
                         target,
                         pacing,
                         &stop,
@@ -555,12 +651,8 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                         &account_key,
                         &mut jobs[index],
                     ),
-                    None => {
-                        let detail = cached
-                            .as_ref()
-                            .and_then(|key| key.as_ref().err())
-                            .map(|error| error.message())
-                            .unwrap_or_else(|| "missing stream_key".into());
+                    Err(err) => {
+                        let detail = err.message();
                         jobs[index].view.state = QuestState::Failed;
                         jobs[index].view.detail = Some(detail.clone());
                         emit(EngineEvent::Log(LogEntry::warn(format!(
@@ -594,11 +686,16 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
             jobs[index].view.state = QuestState::Available;
         }
 
-        if jobs[index].view.completed && !jobs[index].view.claimed && config.claim_rewards {
-            if !sleep_interruptible(pacing.before_claim(), &stop) {
-                break;
+        if jobs[index].view.completed {
+            completed_in_pass = completed_in_pass.saturating_add(1);
+            daily_stats.increment(&account_key, &today);
+            let _ = daily_stats.save();
+            if !jobs[index].view.claimed && config.claim_rewards {
+                if !sleep_interruptible(pacing.before_claim(), &stop) {
+                    break;
+                }
+                claim(&api, &mut jobs[index], &who, &emit);
             }
-            claim(&api, &mut jobs[index], &who, &emit);
         }
 
         emit_jobs(&emit, &account_key, &jobs, single_mode);
@@ -678,12 +775,19 @@ fn run_video(
         return Ok(());
     }
     let mut value = job.quest.progress_value(task_name);
-    let deadline = Instant::now() + Duration::from_secs(target.max(0.0) as u64) + GRACE;
+    let grace = Duration::from_secs((target.max(0.0) as u64 / 3).max(GRACE.as_secs()));
+    let deadline = Instant::now() + Duration::from_secs(target.max(0.0) as u64) + grace;
     let mut failures = 0u32;
 
     while value < target {
         if stop.load(Ordering::Relaxed) || Instant::now() > deadline {
             break;
+        }
+        if pacing.realistic && jitter_ms(1, 25) == 1 {
+            let pause = Duration::from_millis(jitter_ms(3_000, 12_000));
+            if !sleep_interruptible(pause, stop) {
+                break;
+            }
         }
         let tick = jitter_ms(VIDEO_TICK_MIN_MS, VIDEO_TICK_MAX_MS);
         if !sleep_interruptible(Duration::from_millis(tick), stop) {
@@ -724,8 +828,7 @@ fn run_video(
                 }
             }
             Err(error) if error.retry_after().is_some() => {
-                let wait = error.retry_after().unwrap_or(5.0).min(60.0);
-                if !sleep_interruptible(Duration::from_secs_f64(wait), stop) {
+                if !sleep_interruptible(safe_retry_wait(error.retry_after()), stop) {
                     break;
                 }
             }
@@ -815,8 +918,7 @@ fn run_heartbeat(
                 }
             }
             Err(error) if error.retry_after().is_some() => {
-                let wait = error.retry_after().unwrap_or(5.0).min(60.0);
-                if !sleep_interruptible(Duration::from_secs_f64(wait), stop) {
+                if !sleep_interruptible(safe_retry_wait(error.retry_after()), stop) {
                     break;
                 }
                 continue;
@@ -884,10 +986,75 @@ fn shuffle(items: &mut [usize]) {
 
 /// Inclusive random duration in whole seconds.
 fn rand_secs(min: u64, max: u64) -> Duration {
-    Duration::from_millis(jitter_ms(min * 1_000, max * 1_000))
+    Duration::from_millis(jitter_ms(
+        min.saturating_mul(1_000),
+        max.saturating_mul(1_000),
+    ))
+}
+
+fn safe_retry_wait(retry_after: Option<f64>) -> Duration {
+    let secs = retry_after
+        .filter(|value| value.is_finite() && *value >= 0.0)
+        .unwrap_or(5.0)
+        .clamp(1.0, 60.0);
+    Duration::from_secs_f64(secs)
+}
+
+pub fn is_within_active_hours(
+    start_hour: u8,
+    end_hour: u8,
+    now_min: u32,
+    start_offset_min: i32,
+    end_offset_min: i32,
+) -> bool {
+    let start_m = (start_hour.min(23) as i32 * 60 + start_offset_min).rem_euclid(1440) as u32;
+    let end_m = (end_hour.min(23) as i32 * 60 + end_offset_min).rem_euclid(1440) as u32;
+    if start_m == end_m {
+        return true;
+    }
+    if start_m < end_m {
+        now_min >= start_m && now_min < end_m
+    } else {
+        now_min >= start_m || now_min < end_m
+    }
+}
+
+fn deterministic_seed(seed_key: &str, date: &str) -> u64 {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(seed_key.as_bytes());
+    hasher.update(b":");
+    hasher.update(date.as_bytes());
+    let digest: [u8; 32] = hasher.finalize().into();
+    u64::from_le_bytes(digest[..8].try_into().unwrap_or([0; 8]))
+}
+
+pub fn effective_daily_limit(base: u32, jitter: u32, seed_key: &str, date: &str) -> u32 {
+    if base == 0 || jitter == 0 {
+        return base;
+    }
+    let span = (jitter as u64) * 2 + 1;
+    let raw = deterministic_seed(seed_key, date) % span;
+    let offset = raw as i64 - jitter as i64;
+    (base as i64 + offset).max(1) as u32
+}
+
+fn daily_window_offsets(jitter_min: u32, seed_key: &str, date: &str) -> (i32, i32) {
+    if jitter_min == 0 {
+        return (0, 0);
+    }
+    let span = (jitter_min as u64) * 2 + 1;
+    let s1 = deterministic_seed(seed_key, date);
+    let s2 = deterministic_seed(date, seed_key);
+    let start_off = (s1 % span) as i32 - jitter_min as i32;
+    let end_off = (s2 % span) as i32 - jitter_min as i32;
+    (start_off, end_off)
 }
 
 fn jitter_ms(min: u64, max: u64) -> u64 {
+    if max <= min {
+        return min;
+    }
     // Xorshift64 seeded via OS entropy (`getrandom`) per thread.
     use std::cell::Cell;
     thread_local! {

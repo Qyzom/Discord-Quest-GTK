@@ -20,11 +20,21 @@ use super::config::settings_path;
 const VAULT_FILE: &str = "tokens.enc";
 const MAGIC: &[u8; 4] = b"DQV1";
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct StoredToken {
     pub user_id: Option<u64>,
     pub token: String,
     pub client_name: String,
+}
+
+impl std::fmt::Debug for StoredToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StoredToken")
+            .field("user_id", &self.user_id)
+            .field("token", &"[token redacted]")
+            .field("client_name", &self.client_name)
+            .finish()
+    }
 }
 
 impl Drop for StoredToken {
@@ -81,8 +91,21 @@ pub fn save_tokens(entries: &[StoredToken]) -> io::Result<()> {
     blob.extend_from_slice(&nonce_bytes);
     blob.extend_from_slice(&ciphertext);
 
-    fs::write(&path, &blob)?;
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+    let tmp_path = path.with_extension("enc.tmp");
+    {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&tmp_path)?;
+        file.write_all(&blob)?;
+        file.sync_all()?;
+    }
+    fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o600))?;
+    fs::rename(&tmp_path, &path)?;
     Ok(())
 }
 

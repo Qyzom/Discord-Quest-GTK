@@ -1082,3 +1082,35 @@ pub fn settings_gap_max(lang: Lang) -> &'static str {
 pub fn settings_warmup_max(lang: Lang) -> &'static str {
     t(lang, "Warm-up delay max (sec)", "Задержка перед стартом макс (сек)", "Затримка перед стартом макс (сек)", "Aufwärmzeit Max (Sek)", "Retraso inicial máx (seg)", "Délai initial max (s)", "启动前最大预热延迟（秒）")
 }
+
+pub fn settings_daily_limit(lang: Lang) -> &'static str {
+    t(lang, "Max quests per day (0 = unlimited)", "Макс. квестов в день (0 = без лимита)", "Макс. квестів на день (0 = без ліміту)", "Max. Quests pro Tag (0 = unbegrenzt)", "Máx. misiones por día (0 = sin límite)", "Quêtes max par jour (0 = illimité)", "每日最大任务数（0 = 无限制）")
+}
+
+pub fn settings_daily_jitter(lang: Lang) -> &'static str {
+    t(lang, "Daily limit jitter (± quests)", "Разброс лимита в день (± квестов)", "Розкид ліміту на день (± квестів)", "Tageslimit-Streuung (± Quests)", "Variación del límite diario (± misiones)", "Variation limite quotidienne (± quêtes)", "每日上限随机浮动（± 任务数）")
+}
+
+pub fn settings_active_hours_title(lang: Lang) -> &'static str {
+    t(lang, "Active hours window", "Окно активных часов", "Вікно активних годин", "Aktive Stunden", "Horario activo", "Plage horaire active", "活跃时间窗口")
+}
+
+pub fn settings_active_hours_sub(lang: Lang) -> &'static str {
+    t(lang, "Only run autonomous quests during selected local hours", "Запускать авто-прохождение только в указанные часы", "Запускати авто-проходження лише у вказані години", "Autonome Quests nur während der gewählten Ortszeit starten", "Ejecutar misiones automáticas solo en el horario local elegido", "Exécuter les quêtes auto uniquement pendant les heures locales", "仅在选定的本地时间段内自动执行任务")
+}
+
+pub fn settings_active_start(lang: Lang) -> &'static str {
+    t(lang, "Active window start hour (0–23)", "Начало активного окна (0–23 ч)", "Початок активного вікна (0–23 год)", "Beginn aktives Fenster (0–23 Uhr)", "Hora de inicio (0–23)", "Heure de début (0–23)", "活跃窗口开始时间（0–23时）")
+}
+
+pub fn settings_active_end(lang: Lang) -> &'static str {
+    t(lang, "Active window end hour (0–23)", "Конец активного окна (0–23 ч)", "Кінець активного вікна (0–23 год)", "Ende aktives Fenster (0–23 Uhr)", "Hora de fin (0–23)", "Heure de fin (0–23)", "活跃窗口结束时间（0–23时）")
+}
+
+pub fn settings_active_jitter(lang: Lang) -> &'static str {
+    t(lang, "Window boundary jitter (± min)", "Сдвиг границ окна (± мин)", "Зсув меж вікна (± хв)", "Fenster-Streuung (± Min)", "Variación del horario (± min)", "Variation de plage (± min)", "时间窗口边界浮动（± 分钟）")
+}
+
+pub fn settings_session_break_after(lang: Lang) -> &'static str {
+    t(lang, "Long break after N quests (0 = off)", "Длинный перерыв после N квестов (0 = выкл)", "Довга перерва після N квестів (0 = вимк)", "Lange Pause nach N Quests (0 = aus)", "Pausa larga tras N misiones (0 = no)", "Pause longue après N quêtes (0 = non)", "连续 N 个任务后长休息（0 = 关闭）")
+}

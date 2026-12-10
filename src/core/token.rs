@@ -339,13 +339,14 @@ pub fn scan(home: &Path, config_home: &Path) -> ScanReport {
             continue;
         }
 
-        let mut unique_tokens: HashSet<String> = HashSet::new();
+        let mut unique_tokens: HashSet<[u8; 32]> = HashSet::new();
         let mut root_encrypted = false;
         for storage in &storages {
             let outcome = scan_storage(storage, &mut log);
             root_encrypted |= outcome.encrypted_hint;
             for (raw, modified) in outcome.tokens {
-                unique_tokens.insert(raw.clone());
+                use sha2::{Digest, Sha256};
+                unique_tokens.insert(Sha256::digest(raw.as_bytes()).into());
                 found.push(Found {
                     token: SecretToken::new(raw),
                     source: Source {
@@ -703,7 +704,7 @@ fn token_regex() -> &'static Regex {
             r"(?x)
             mfa\.[A-Za-z0-9_-]{80,90}
             |
-            [A-Za-z0-9_-]{24,32}\.[A-Za-z0-9_-]{6,7}\.[A-Za-z0-9_-]{25,45}
+            [A-Za-z0-9_-]{23,32}\.[A-Za-z0-9_-]{6,7}\.[A-Za-z0-9_-]{25,45}
             ",
         )
         .expect("token regex is valid")

@@ -397,15 +397,30 @@ fn build(app: &adw::Application) {
 
 fn start_autopoll(state: Rc<State>) {
     let elapsed_mins = Rc::new(Cell::new(0u32));
+    let target_mins = Rc::new(Cell::new(0u32));
     glib::timeout_add_local(Duration::from_secs(60), move || {
         let interval = state.settings.borrow().auto_poll_minutes;
         if interval == 0 {
             elapsed_mins.set(0);
+            target_mins.set(0);
             return glib::ControlFlow::Continue;
         }
+        if target_mins.get() == 0 {
+            let jittered = if state.settings.borrow().realistic_pacing && interval >= 4 {
+                let mut seed = [0u8; 4];
+                let _ = getrandom::getrandom(&mut seed);
+                let span = (interval / 2).max(1);
+                let offset = (u32::from_le_bytes(seed) % (span * 2 + 1)) as i32 - span as i32;
+                (interval as i32 + offset).max(2) as u32
+            } else {
+                interval
+            };
+            target_mins.set(jittered);
+        }
         let next = elapsed_mins.get().saturating_add(1);
-        if next >= interval {
+        if next >= target_mins.get() {
             elapsed_mins.set(0);
+            target_mins.set(0);
             if !state.busy.get() && state.runs.borrow().is_empty() {
                 if state.settings.borrow().auto_complete {
                     state.start_quests(None, None, false);
@@ -434,22 +449,20 @@ fn build_quests_controls(state: &Rc<State>) {
             labels.push(acc.name.clone());
             keys.push(acc.key.clone());
         }
-        if state.selected_account.borrow().is_none() {
-            if let Some(first) = keys.first() {
-                *state.selected_account.borrow_mut() = Some(first.clone());
-            }
-        }
-        let str_refs: Vec<&str> = labels.iter().map(|s| s.as_str()).collect();
-        let acc_model = gtk::StringList::new(&str_refs);
         let current_key = state.selected_account.borrow().clone();
         let selected_idx = keys
             .iter()
             .position(|k| Some(k) == current_key.as_ref())
-            .unwrap_or(0) as u32;
+            .unwrap_or(0);
+        if current_key.as_ref() != keys.get(selected_idx) {
+            *state.selected_account.borrow_mut() = keys.get(selected_idx).cloned();
+        }
+        let str_refs: Vec<&str> = labels.iter().map(|s| s.as_str()).collect();
+        let acc_model = gtk::StringList::new(&str_refs);
         let acc_row = adw::ComboRow::builder()
             .title(i18n::account_label(lang))
             .model(&acc_model)
-            .selected(selected_idx)
+            .selected(selected_idx as u32)
             .build();
         {
             let state = state.clone();
@@ -462,6 +475,8 @@ fn build_quests_controls(state: &Rc<State>) {
             });
         }
         controls.add(&acc_row);
+    } else {
+        *state.selected_account.borrow_mut() = quests_list.first().map(|a| a.key.clone());
     }
     drop(quests_list);
 
@@ -740,7 +755,8 @@ impl State {
             .set_description(Some(i18n::accounts_empty_desc(lang)));
         self.empty_button.set_label(i18n::btn_rescan(lang));
 
-        self.refresh.set_tooltip_text(Some(i18n::tooltip_rescan(lang)));
+        self.refresh
+            .set_tooltip_text(Some(i18n::tooltip_rescan(lang)));
         self.log_panel.apply_lang(lang);
         if let Some(handle) = self.tray_handle.borrow().as_ref() {
             handle.update(move |tray| tray.set_lang(lang));
@@ -873,10 +889,13 @@ impl State {
                 Pacing {
                     realistic: true,
                     heartbeat_min_s: s.heartbeat_min_s,
-                    heartbeat_max_s: s.heartbeat_max_s,
+                    heartbeat_max_s: s.heartbeat_max_s.max(s.heartbeat_min_s),
                     between_min_s: s.between_min_s,
-                    between_max_s: s.between_max_s,
+                    between_max_s: s.between_max_s.max(s.between_min_s),
                     warmup_max_s: s.warmup_max_s,
+                    session_break_after: s.session_break_after,
+                    session_break_min_s: s.session_break_min_s,
+                    session_break_max_s: s.session_break_max_s.max(s.session_break_min_s),
                 }
             } else {
                 Pacing::FAST
@@ -894,6 +913,12 @@ impl State {
                 only_orbs: s.only_orbs,
                 only_quest: only_quest.clone(),
                 pacing,
+                max_quests_per_day: s.max_quests_per_day,
+                daily_limit_jitter: s.daily_limit_jitter,
+                active_hours_enabled: s.active_hours_enabled,
+                active_start_hour: s.active_start_hour,
+                active_end_hour: s.active_end_hour,
+                active_window_jitter_min: s.active_window_jitter_min,
                 stop,
             })));
             started += 1;
@@ -933,7 +958,7 @@ impl State {
             Event::ScanDone(report) => {
                 let mut report = *report;
                 if self.settings.borrow().remember_accounts {
-                    for stored in crate::core::vault::load_tokens() {
+                    for (idx, stored) in crate::core::vault::load_tokens().into_iter().enumerate() {
                         let exists = match stored.user_id {
                             Some(uid) => report.accounts.iter().any(|a| a.user_id == Some(uid)),
                             None => report
@@ -945,7 +970,7 @@ impl State {
                             let key = stored
                                 .user_id
                                 .map(|id| id.to_string())
-                                .unwrap_or_else(|| "vault".to_string());
+                                .unwrap_or_else(|| format!("vault-{idx}"));
                             report.accounts.push(token::Account {
                                 key,
                                 user_id: stored.user_id,

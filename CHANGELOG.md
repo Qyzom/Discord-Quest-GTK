@@ -2,6 +2,11 @@
 
 All notable changes to **Discord-Quest-GTK** will be documented in this file.
 
+## [1.0.1] - 2026-12-12
+
+### Fixed
+- Include the version in AppImage desktop metadata so application managers can display it.
+
 ## [1.0.0] - 2026-12-10
 
 ### Highlights

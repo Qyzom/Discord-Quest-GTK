@@ -80,7 +80,8 @@ jobs:
                    AppDir/usr/share/icons/hicolor/scalable/apps
           cp target/release/discord-quest-gtk AppDir/usr/bin/discord-quest-gtk
           cp assets/io.github.qyzom.DiscordQuestGtk.desktop AppDir/usr/share/applications/
-          cp assets/io.github.qyzom.DiscordQuestGtk.desktop AppDir/
+          printf '\nX-AppImage-Version=%s\n' "$VERSION" >> AppDir/usr/share/applications/io.github.qyzom.DiscordQuestGtk.desktop
+          cp AppDir/usr/share/applications/io.github.qyzom.DiscordQuestGtk.desktop AppDir/
           cp assets/icons/discord-quest-gtk.svg AppDir/usr/share/icons/hicolor/scalable/apps/io.github.qyzom.DiscordQuestGtk.svg
           cp assets/icons/discord-quest-gtk.svg AppDir/io.github.qyzom.DiscordQuestGtk.svg
           cp assets/icons/discord-quest-gtk.svg AppDir/.DirIcon
@@ -128,6 +129,12 @@ jobs:
             "- Opt-in AES-256-GCM encrypted token vault (\`tokens.enc\`) with zeroized plaintext buffers and derived keys." \
             "- Supported quest strategies: \`WATCH_VIDEO\`, \`WATCH_VIDEO_ON_MOBILE\`, \`PLAY_ON_DESKTOP\`, \`STREAM_ON_DESKTOP\`, and \`ACHIEVEMENT_IN_ACTIVITY\` with realistic jittered heartbeat pacing and antifraud guards." \
             "- 7-language UI localization (\`en\`, \`ru\`, \`uk\`, \`de\`, \`es\`, \`fr\`, \`zh\`), \`ksni\` system tray integration, \`--minimized\` autostart, and async GitHub Releases update check." \
+            "" \
+            "### Bug Fixes" \
+            "- Include the application version in AppImage desktop metadata." \
+            "" \
+            "### Documentation & Cleanup" \
+            "- Updated version and changelog for this release." \
             "" \
             "### Packages" \
             "- **AppImage:** \`Discord-Quest-GTK-${VERSION}-x86_64.AppImage\`, \`Discord-Quest-GTK-${VERSION}-aarch64.AppImage\`" \

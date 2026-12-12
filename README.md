@@ -4,7 +4,7 @@
 
 # QQuests (Discord-Quest-GTK)
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.0.1-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-GTK4_%2B_Libadwaita-blueviolet.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)

@@ -2,6 +2,22 @@
 
 All notable changes to **Discord-Quest-GTK** will be documented in this file.
 
+## [1.1.0] - 2026-12-13
+
+### Highlights
+- Added a remove button for unverified accounts, including removal from the optional encrypted vault.
+
+### Bug Fixes
+- Reserved enough space for the bottom spinner to render across GTK themes.
+- Limited the bottom activity indicator to profile scans, account verification, and quest refreshes.
+- Prevented overlapping refresh requests from leaving the indicator or refresh controls out of sync.
+
+### Documentation & Cleanup
+- Centralized refresh dispatch and batched account-list rendering after verification.
+- Documented account removal and rescanning.
+
+**Full Changelog**: https://github.com/Qyzom/Discord-Quest-GTK/compare/v1.0.1...v1.1.0
+
 ## [1.0.1] - 2026-12-12
 
 ### Fixed

@@ -30,6 +30,8 @@ pub fn build_toolbar(
     status_label.add_css_class("caption");
     status_label.set_xalign(0.0);
     status_label.set_hexpand(true);
+    status_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    spinner.set_size_request(16, 16);
     spinner.set_visible(false);
 
     let status_bar = gtk::Box::builder()

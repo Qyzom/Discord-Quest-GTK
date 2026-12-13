@@ -18,9 +18,7 @@ pub fn render(state: &Rc<State>) {
     let clients = state.clients.borrow();
     let show_paths = state.settings.borrow().show_paths;
 
-    state
-        .empty
-        .set_visible(accounts.is_empty() && !state.busy.get());
+    state.empty.set_visible(accounts.is_empty());
 
     if !accounts.is_empty() {
         let group = adw::PreferencesGroup::builder()
@@ -115,7 +113,22 @@ fn build_account_row(
         let key = account.key.clone();
         check.connect_clicked(move |_| state.send_verify(Some(&key)));
     }
+    state.bind_busy_button(&check);
     row.add_suffix(&check);
+
+    if account.verification != Verification::Valid
+        && !state.runs.borrow().contains_key(&account.key)
+    {
+        let remove = gtk::Button::from_icon_name("edit-delete-symbolic");
+        remove.add_css_class("flat");
+        remove.set_valign(gtk::Align::Center);
+        remove.set_tooltip_text(Some(i18n::tooltip_remove_account(lang)));
+        state.bind_busy_button(&remove);
+        let state = state.clone();
+        let key = account.key.clone();
+        remove.connect_clicked(move |_| state.remove_unverified(&key));
+        row.add_suffix(&remove);
+    }
 
     if let Some(block_reason) = state.account_blocks.borrow().get(&account.key) {
         let block_row = adw::ActionRow::builder()

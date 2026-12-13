@@ -60,9 +60,7 @@ pub fn render(state: &Rc<State>) {
     let selected_acc = state.selected_account.borrow().clone();
     let accounts = state.quests.borrow();
     let total: usize = accounts.iter().map(|account| account.quests.len()).sum();
-    state
-        .quests_empty
-        .set_visible(total == 0 && !state.busy.get());
+    state.quests_empty.set_visible(total == 0);
 
     for account in accounts.iter() {
         if let Some(ref only_key) = selected_acc {

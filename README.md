@@ -4,7 +4,7 @@
 
 # QQuests (Discord-Quest-GTK)
 
-[![Version](https://img.shields.io/badge/Version-v1.0.1-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.1.0-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-GTK4_%2B_Libadwaita-blueviolet.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
@@ -67,6 +67,8 @@ Requires Rust 1.82+, GTK4 (`libgtk-4-dev`), and Libadwaita (`libadwaita-1-dev`).
 discord-quest-gtk
 discord-quest-gtk --minimized
 ```
+
+On the **Accounts** tab, use the trash button to remove an unverified account. If **Remember accounts** is enabled, this also removes it from the encrypted vault. A later scan can rediscover an account still present in a client profile.
 
 ---
 

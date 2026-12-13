@@ -7,7 +7,7 @@ use adw::prelude::*;
 
 use crate::core::config::ColorScheme;
 use crate::core::i18n::{self, Lang};
-use crate::ui::{accounts, design, escape, Command, State};
+use crate::ui::{accounts, design, escape, State};
 
 const REPO_URL: &str = "https://github.com/Qyzom/Discord-Quest-GTK";
 const ISSUES_URL: &str = "https://github.com/Qyzom/Discord-Quest-GTK/issues";
@@ -541,13 +541,10 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     rescan_row.set_activatable(false);
     let rescan = gtk::Button::with_label(i18n::btn_scan_now(lang));
     rescan.set_valign(gtk::Align::Center);
+    state.bind_busy_button(&rescan);
     {
         let state = state.clone();
-        rescan.connect_clicked(move |btn| {
-            btn.set_sensitive(false);
-            state.show_toast(i18n::toast_scan_started(state.lang()));
-            state.send(Command::Scan);
-        });
+        rescan.connect_clicked(move |_| state.scan());
     }
     rescan_row.add_suffix(&rescan);
     discovery.add(&rescan_row);

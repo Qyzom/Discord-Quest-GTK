@@ -1015,8 +1015,43 @@ pub fn settings_report_issue(lang: Lang) -> &'static str {
     t(lang, "Report an issue", "Сообщить об ошибке", "Повідомити про помилку", "Problem melden", "Reportar un problema", "Signaler un bug", "反馈问题")
 }
 
-pub fn toast_scan_started(lang: Lang) -> &'static str {
-    t(lang, "Scanning local profiles…", "Сканирование профилей…", "Сканування профілів…", "Scanne Profile…", "Escaneando perfiles…", "Analyse des profils…", "正在扫描本地配置…")
+pub fn tooltip_remove_account(lang: Lang) -> &'static str {
+    t(
+        lang,
+        "Remove unverified account",
+        "Удалить неподтверждённый аккаунт",
+        "Видалити непідтверджений акаунт",
+        "Unbestätigtes Konto entfernen",
+        "Eliminar cuenta sin verificar",
+        "Supprimer le compte non vérifié",
+        "移除未验证的账号",
+    )
+}
+
+pub fn toast_account_removed(lang: Lang) -> &'static str {
+    t(
+        lang,
+        "Account removed",
+        "Аккаунт удалён",
+        "Акаунт видалено",
+        "Konto entfernt",
+        "Cuenta eliminada",
+        "Compte supprimé",
+        "账号已移除",
+    )
+}
+
+pub fn toast_remove_account_failed(lang: Lang) -> &'static str {
+    t(
+        lang,
+        "Could not update saved accounts",
+        "Не удалось обновить сохранённые аккаунты",
+        "Не вдалося оновити збережені акаунти",
+        "Gespeicherte Konten konnten nicht aktualisiert werden",
+        "No se pudieron actualizar las cuentas guardadas",
+        "Impossible de mettre à jour les comptes enregistrés",
+        "无法更新已保存的账号",
+    )
 }
 
 pub fn toast_up_to_date(lang: Lang) -> &'static str {

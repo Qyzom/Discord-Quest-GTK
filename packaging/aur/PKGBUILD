@@ -1,6 +1,6 @@
 # Maintainer: Qyzom <t0lotsmail@gmail.com>
 pkgname=discord-quest-gtk
-pkgver=0.1.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Native Linux Discord Quest manager and auto-completer built with Rust, GTK4, and Libadwaita"
 arch=('x86_64' 'aarch64')

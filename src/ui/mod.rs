@@ -30,6 +30,7 @@ use crate::core::engine::{self, EngineEvent, Pacing, QuestState, QuestView, RunC
 use crate::core::i18n::{self, Lang};
 use crate::core::log::LogEntry;
 use crate::core::token::{self, Account, ClientScan, SecretToken, Verification};
+use crate::core::vault::{self, StoredToken};
 
 const APP_ID: &str = "io.github.qyzom.DiscordQuestGtk";
 const APP_ICON_SVG: &[u8] = include_bytes!("../../assets/icons/discord-quest-gtk.svg");
@@ -94,7 +95,6 @@ pub(crate) enum Command {
 }
 
 pub enum Event {
-    ScanStarted,
     ScanDone(Box<token::ScanReport>),
     Verified {
         key: String,
@@ -392,7 +392,7 @@ fn build(app: &adw::Application) {
 
     pump(state.clone(), event_rx);
     start_autopoll(state.clone());
-    glib::idle_add_local_once(move || state.send(Command::Scan));
+    glib::idle_add_local_once(move || state.scan());
 }
 
 fn start_autopoll(state: Rc<State>) {
@@ -513,6 +513,7 @@ fn build_quests_controls(state: &Rc<State>) {
     reload_row.set_activatable(false);
     let reload_button = gtk::Button::with_label(i18n::btn_refresh(lang));
     reload_button.set_valign(gtk::Align::Center);
+    state.bind_busy_button(&reload_button);
     {
         let state = state.clone();
         reload_button.connect_clicked(move |_| state.fetch_quests(None));
@@ -535,24 +536,14 @@ fn connect_controls(
     empty_button: &gtk::Button,
     quests_load_button: &gtk::Button,
 ) {
-    let refresh = state.refresh.clone();
-    {
+    state.bind_busy_button(empty_button);
+    state.bind_busy_button(quests_load_button);
+    for button in [&state.refresh, empty_button] {
         let state = state.clone();
-        refresh.connect_clicked(move |_| {
-            state.show_toast(i18n::toast_scan_started(state.lang()));
-            state.send(Command::Scan);
-        });
+        button.connect_clicked(move |_| state.scan());
     }
-    let empty_button = empty_button.clone();
-    {
-        let state = state.clone();
-        empty_button.connect_clicked(move |_| state.send(Command::Scan));
-    }
-    let quests_load = quests_load_button.clone();
-    {
-        let state = state.clone();
-        quests_load.connect_clicked(move |_| state.fetch_quests(None));
-    }
+    let state = state.clone();
+    quests_load_button.connect_clicked(move |_| state.fetch_quests(None));
 }
 
 fn spawn_worker(commands: Receiver<Command>, events: Sender<Event>) {
@@ -562,9 +553,6 @@ fn spawn_worker(commands: Receiver<Command>, events: Sender<Event>) {
             while let Ok(command) = commands.recv() {
                 match command {
                     Command::Scan => {
-                        if events.send(Event::ScanStarted).is_err() {
-                            break;
-                        }
                         let report = token::scan_default();
                         if events.send(Event::ScanDone(Box::new(report))).is_err() {
                             break;
@@ -769,13 +757,31 @@ impl State {
         rebuild_settings_page(self);
     }
 
-    fn send(&self, command: Command) {
-        if self.tx.send(command).is_err() {
-            self.append_log(&LogEntry::error("Worker thread unavailable"));
+    fn send(&self, command: Command) -> bool {
+        if self.tx.send(command).is_ok() {
+            return true;
         }
+        self.append_log(&LogEntry::error("Worker thread unavailable"));
+        false
     }
 
-    fn send_verify(self: &Rc<Self>, only: Option<&str>) {
+    fn send_refresh(&self, command: Command, status: impl AsRef<str>) -> bool {
+        if self.busy.get() || !self.send(command) {
+            return false;
+        }
+        self.set_busy(true);
+        self.set_status(status);
+        true
+    }
+
+    fn scan(&self) {
+        self.send_refresh(Command::Scan, i18n::status_scanning(self.lang()));
+    }
+
+    fn send_verify(&self, only: Option<&str>) {
+        if self.busy.get() {
+            return;
+        }
         let jobs: Vec<VerifyJob> = self
             .accounts
             .borrow()
@@ -787,19 +793,22 @@ impl State {
                 fallbacks: account.fallback_tokens.clone(),
             })
             .collect();
-        if jobs.is_empty() {
-            return;
+        let total = jobs.len();
+        if total > 0
+            && self.send_refresh(
+                Command::Verify(jobs),
+                i18n::status_verifying(self.lang(), 0, total),
+            )
+        {
+            self.verify_total.set(total);
+            self.verify_done.set(0);
         }
-
-        let lang = self.lang();
-        self.verify_total.set(jobs.len());
-        self.verify_done.set(0);
-        self.set_busy(true);
-        self.set_status(i18n::status_verifying(lang, 0, jobs.len()));
-        self.send(Command::Verify(jobs));
     }
 
-    fn fetch_quests(self: &Rc<Self>, only: Option<&str>) {
+    fn fetch_quests(&self, only: Option<&str>) {
+        if self.busy.get() {
+            return;
+        }
         let jobs: Vec<FetchJob> = self
             .accounts
             .borrow()
@@ -812,12 +821,52 @@ impl State {
                 token: account.token.clone(),
             })
             .collect();
-        if jobs.is_empty() {
+        if !jobs.is_empty() {
+            self.send_refresh(
+                Command::FetchQuests(jobs),
+                i18n::status_fetching_quests(self.lang()),
+            );
+        }
+    }
+
+    fn bind_busy_button(&self, button: &gtk::Button) {
+        self.refresh
+            .bind_property("sensitive", button, "sensitive")
+            .sync_create()
+            .build();
+    }
+
+    fn remove_unverified(self: &Rc<Self>, key: &str) {
+        if self.busy.get() || self.runs.borrow().contains_key(key) {
             return;
         }
-        self.set_busy(true);
-        self.set_status(i18n::status_fetching_quests(self.lang()));
-        self.send(Command::FetchQuests(jobs));
+
+        let mut accounts = self.accounts.borrow_mut();
+        let Some(index) = accounts.iter().position(|account| {
+            account.key == key && account.verification != Verification::Valid
+        }) else {
+            return;
+        };
+
+        if self.settings.borrow().remember_accounts {
+            if let Err(err) = save_accounts(accounts.iter().filter(|account| account.key != key)) {
+                self.append_log(&LogEntry::error(format!(
+                    "Could not update account vault: {err}"
+                )));
+                self.show_toast(i18n::toast_remove_account_failed(self.lang()));
+                return;
+            }
+        }
+
+        accounts.remove(index);
+        drop(accounts);
+        self.avatars.borrow_mut().remove(key);
+        self.account_blocks.borrow_mut().remove(key);
+        self.quests.borrow_mut().retain(|group| group.key != key);
+        accounts::render(self);
+        build_quests_controls(self);
+        quests::render(self);
+        self.show_toast(i18n::toast_account_removed(self.lang()));
     }
 
     fn claim_quest(self: &Rc<Self>, account_key: &str, quest_id: &str) {
@@ -930,7 +979,6 @@ impl State {
                 self.stack.set_visible_child_name("quests");
             }
             self.set_status(i18n::status_running_accounts(lang, started));
-            self.update_spinner();
             quests::render(self);
         } else if focus {
             let msg = i18n::status_no_valid_accounts(lang);
@@ -951,14 +999,10 @@ impl State {
     fn handle(self: &Rc<Self>, event: Event) {
         let lang = self.lang();
         match event {
-            Event::ScanStarted => {
-                self.set_busy(true);
-                self.set_status(i18n::status_scanning(lang));
-            }
             Event::ScanDone(report) => {
                 let mut report = *report;
                 if self.settings.borrow().remember_accounts {
-                    for (idx, stored) in crate::core::vault::load_tokens().into_iter().enumerate() {
+                    for (idx, stored) in vault::load_tokens().into_iter().enumerate() {
                         let exists = match stored.user_id {
                             Some(uid) => report.accounts.iter().any(|a| a.user_id == Some(uid)),
                             None => report
@@ -988,20 +1032,11 @@ impl State {
                             });
                         }
                     }
-                    let to_save: Vec<crate::core::vault::StoredToken> = report
-                        .accounts
-                        .iter()
-                        .map(|a| crate::core::vault::StoredToken {
-                            user_id: a.user_id,
-                            token: a.token.expose().to_string(),
-                            client_name: a
-                                .sources
-                                .first()
-                                .map(|s| s.client.label().to_string())
-                                .unwrap_or_else(|| "Vault".to_string()),
-                        })
-                        .collect();
-                    let _ = crate::core::vault::save_tokens(&to_save);
+                    if let Err(err) = save_accounts(report.accounts.iter()) {
+                        self.append_log(&LogEntry::error(format!(
+                            "Could not update account vault: {err}"
+                        )));
+                    }
                 }
                 self.profiles_checked.set(report.profiles_checked);
                 self.accounts.replace(report.accounts);
@@ -1009,9 +1044,8 @@ impl State {
                 for entry in &report.log {
                     self.append_log(entry);
                 }
-                accounts::render(self);
-                rebuild_settings_page(self);
                 self.set_busy(false);
+                accounts::render(self);
                 let count = self.accounts.borrow().len();
                 let clients = self
                     .clients
@@ -1070,7 +1104,6 @@ impl State {
                 if total > 0 {
                     self.set_status(i18n::status_verifying(lang, self.verify_done.get(), total));
                 }
-                accounts::render(self);
             }
             Event::VerifyDone => {
                 self.set_busy(false);
@@ -1144,8 +1177,10 @@ impl State {
                     .borrow()
                     .iter()
                     .find(|account| account.key == account_key)
-                    .map(|account| account.display_name())
-                    .unwrap_or_else(|| account_key.clone());
+                    .map(|account| account.display_name());
+                let Some(name) = name else {
+                    return;
+                };
                 let added_new = {
                     let mut groups = self.quests.borrow_mut();
                     if let Some(group) = groups.iter_mut().find(|group| group.key == account_key) {
@@ -1219,7 +1254,7 @@ impl State {
             }
             Event::Engine(EngineEvent::Finished { account_key }) => {
                 self.runs.borrow_mut().remove(&account_key);
-                self.update_spinner();
+                accounts::render(self);
                 quests::render(self);
                 let remaining = self.runs.borrow().len();
                 if remaining == 0 {
@@ -1289,18 +1324,8 @@ impl State {
     fn set_busy(&self, busy: bool) {
         self.busy.set(busy);
         self.refresh.set_sensitive(!busy);
-        self.update_spinner();
-    }
-
-    fn update_spinner(&self) {
-        let active = self.busy.get() || !self.runs.borrow().is_empty();
-        if active {
-            self.spinner.set_visible(true);
-            self.spinner.start();
-        } else {
-            self.spinner.stop();
-            self.spinner.set_visible(false);
-        }
+        self.spinner.set_visible(busy);
+        self.spinner.set_spinning(busy);
     }
 
     fn set_status(&self, text: impl AsRef<str>) {
@@ -1314,4 +1339,19 @@ impl State {
     pub(crate) fn settings(&self) -> Rc<RefCell<Settings>> {
         self.settings.clone()
     }
+}
+
+fn save_accounts<'a>(accounts: impl Iterator<Item = &'a Account>) -> std::io::Result<()> {
+    let entries: Vec<_> = accounts
+        .map(|account| StoredToken {
+            user_id: account.user_id,
+            token: account.token.expose().to_string(),
+            client_name: account
+                .sources
+                .first()
+                .map(|source| source.client.label().to_string())
+                .unwrap_or_else(|| "Vault".to_string()),
+        })
+        .collect();
+    vault::save_tokens(&entries)
 }

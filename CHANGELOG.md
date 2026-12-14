@@ -2,6 +2,19 @@
 
 All notable changes to **Discord-Quest-GTK** will be documented in this file.
 
+## [1.1.1] - 2026-12-14
+
+### Highlights
+- No new features.
+
+### Bug Fixes
+- Use the original AppImage path when creating the autostart entry instead of its temporary mount path.
+
+### Documentation & Cleanup
+- Updated version metadata for the release.
+
+**Full Changelog**: https://github.com/Qyzom/Discord-Quest-GTK/compare/v1.1.0...v1.1.1
+
 ## [1.1.0] - 2026-12-13
 
 ### Highlights

@@ -131,7 +131,7 @@ jobs:
             "- 7-language UI localization (\`en\`, \`ru\`, \`uk\`, \`de\`, \`es\`, \`fr\`, \`zh\`), \`ksni\` system tray integration, \`--minimized\` autostart, and async GitHub Releases update check." \
             "" \
             "### Bug Fixes" \
-            "- Include the application version in AppImage desktop metadata." \
+            "- Preserve the original AppImage path in the autostart entry instead of using the temporary mount path." \
             "" \
             "### Documentation & Cleanup" \
             "- Updated version and changelog for this release." \
@@ -141,7 +141,7 @@ jobs:
             "- **Debian / Ubuntu:** \`discord-quest-gtk_${VERSION}-1_amd64.deb\`, \`discord-quest-gtk_${VERSION}-1_arm64.deb\`" \
             "- **Fedora / RHEL:** \`discord-quest-gtk-${VERSION}-1.x86_64.rpm\`, \`discord-quest-gtk-${VERSION}-1.aarch64.rpm\`" \
             "" \
-            "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/commits/${TAG}" > RELEASE_NOTES.md
+            "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/v1.1.0...${TAG}" > RELEASE_NOTES.md
 
           gh release create "${TAG}" dist/* \
             --repo "${GITHUB_REPOSITORY}" \

@@ -213,9 +213,13 @@ impl Settings {
             return Ok(());
         }
         fs::create_dir_all(&dir)?;
-        let exe = std::env::current_exe()
+        // `current_exe()` points inside AppImage's temporary mount. Use the
+        // original AppImage path when available so the entry survives logout.
+        let exe = std::env::var_os("APPIMAGE")
+            .map(PathBuf::from)
+            .or_else(|| std::env::current_exe().ok())
             .map(|p| p.display().to_string())
-            .unwrap_or_else(|_| "discord-quest-gtk".to_string());
+            .unwrap_or_else(|| "discord-quest-gtk".to_string());
         let quoted_exe = if exe.contains(' ') && !exe.starts_with('"') {
             format!("\"{exe}\"")
         } else {

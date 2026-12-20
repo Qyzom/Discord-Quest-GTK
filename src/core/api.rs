@@ -86,7 +86,9 @@ impl ApiError {
             Self::RateLimited { retry_after } => {
                 format!("Discord rate limited requests (429, {retry_after:.0} s)")
             }
-            Self::Captcha => "Discord requires a CAPTCHA — claim this reward in the client".to_string(),
+            Self::Captcha => {
+                "Discord requires a CAPTCHA — claim this reward in the client".to_string()
+            }
             Self::Http { status, message } => {
                 if message.is_empty() {
                     format!("Discord returned HTTP {status}")
@@ -368,11 +370,17 @@ impl DiscordApi {
             .json()
             .map_err(|err| ApiError::Malformed(redact(&err.to_string())))?;
         for guild in &guilds {
-            let channels: Vec<GuildChannel> = self
-                .send(
-                    self.client
-                        .get(format!("{API}/guilds/{}/channels", guild.id)),
-                )?
+            let response = match self.send(
+                self.client
+                    .get(format!("{API}/guilds/{}/channels", guild.id)),
+            ) {
+                Ok(resp) => resp,
+                Err(ApiError::Http {
+                    status: 403 | 404, ..
+                }) => continue,
+                Err(err) => return Err(err),
+            };
+            let channels: Vec<GuildChannel> = response
                 .json()
                 .map_err(|err| ApiError::Malformed(redact(&err.to_string())))?;
             if let Some(voice) = channels.iter().find(|channel| channel.kind == 2) {
@@ -434,13 +442,24 @@ pub fn verify(token: &SecretToken) -> Result<Identity, ApiError> {
     DiscordApi::new(token.clone())?.verify()
 }
 
+fn cdn_client() -> Option<&'static Client> {
+    static CLIENT: std::sync::OnceLock<Option<Client>> = std::sync::OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            Client::builder()
+                .timeout(Duration::from_secs(8))
+                .build()
+                .ok()
+        })
+        .as_ref()
+}
+
 /// Downloads a user's avatar image bytes from Discord CDN.
 pub fn fetch_avatar(url: &str) -> Option<Vec<u8>> {
     if !url.starts_with("https://cdn.discordapp.com/") {
         return None;
     }
-    let client = Client::builder().timeout(Duration::from_secs(8)).build().ok()?;
-    let resp = client.get(url).send().ok()?;
+    let resp = cdn_client()?.get(url).send().ok()?;
     if !resp.status().is_success() {
         return None;
     }

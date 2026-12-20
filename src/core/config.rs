@@ -192,14 +192,9 @@ impl Settings {
         let dir = app_config_dir();
         fs::create_dir_all(&dir)?;
         let target = settings_path();
-        let temporary = dir.join("settings.json.tmp");
         let payload = serde_json::to_vec_pretty(self)
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
-
-        fs::write(&temporary, payload)?;
-        set_private_permissions(&temporary)?;
-        fs::rename(&temporary, &target)?;
-        Ok(())
+        write_private_atomic(&target, &payload)
     }
 
     /// Creates or removes `~/.config/autostart/io.github.qyzom.DiscordQuestGtk.desktop`.
@@ -207,10 +202,11 @@ impl Settings {
         let dir = config_home().join("autostart");
         let path = dir.join("io.github.qyzom.DiscordQuestGtk.desktop");
         if !self.autostart {
-            if path.exists() {
-                fs::remove_file(path)?;
+            match fs::remove_file(&path) {
+                Ok(()) => return Ok(()),
+                Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+                Err(err) => return Err(err),
             }
-            return Ok(());
         }
         fs::create_dir_all(&dir)?;
         // `current_exe()` points inside AppImage's temporary mount. Use the
@@ -286,14 +282,9 @@ impl DailyStats {
         let dir = app_config_dir();
         fs::create_dir_all(&dir)?;
         let target = daily_stats_path();
-        let temporary = dir.join("daily_stats.json.tmp");
         let payload = serde_json::to_vec_pretty(self)
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
-
-        fs::write(&temporary, payload)?;
-        set_private_permissions(&temporary)?;
-        fs::rename(&temporary, &target)?;
-        Ok(())
+        write_private_atomic(&target, &payload)
     }
 
     pub fn count_for(&self, account_key: &str, date: &str) -> u32 {
@@ -315,15 +306,28 @@ impl DailyStats {
     }
 }
 
-#[cfg(unix)]
-fn set_private_permissions(path: &Path) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-}
-
-#[cfg(not(unix))]
-fn set_private_permissions(_path: &Path) -> io::Result<()> {
-    Ok(())
+/// Atomically writes `bytes` to `path` with `0o600` permissions from creation.
+pub(crate) fn write_private_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    let tmp_path = path.with_extension("tmp");
+    {
+        let mut opts = fs::OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut file = opts.open(&tmp_path)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o600))?;
+    }
+    fs::rename(&tmp_path, path)
 }
 
 #[cfg(test)]

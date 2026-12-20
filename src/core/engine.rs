@@ -477,24 +477,28 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         if jobs[index].view.completed && !config.claim_rewards {
             continue;
         }
-        if !jobs[index].view.completed {
-            if let Some(limit) = daily_limit {
-                let done_today = daily_stats.count_for(&account_key, &today);
-                if done_today >= limit {
-                    emit(EngineEvent::Log(LogEntry::info(format!(
-                        "{who}: daily quest limit reached ({done_today}/{limit}), stopping pass"
-                    ))));
+        // Already complete: there is nothing to drive, only a reward to claim.
+        if jobs[index].view.completed {
+            if config.claim_rewards && !jobs[index].view.claimed {
+                if !sleep_interruptible(pacing.before_claim(), &stop) {
                     break;
                 }
+                claim(&api, &mut jobs[index], &who, &emit);
+                emit_jobs(&emit, &account_key, &jobs, single_mode);
             }
+            continue;
         }
-        let strategy_allowed = match jobs[index].choice.as_ref().map(|c| c.strategy) {
-            Some(Strategy::Video) => config.run_video,
-            Some(Strategy::Desktop | Strategy::Stream) => config.run_desktop,
-            Some(Strategy::Activity) => config.run_activity,
-            _ => true,
+
+        let Some(strategy) = jobs[index].choice.as_ref().map(|c| c.strategy) else {
+            continue;
         };
-        if !strategy_allowed && !jobs[index].view.completed {
+        let strategy_allowed = match strategy {
+            Strategy::Video => config.run_video,
+            Strategy::Desktop | Strategy::Stream => config.run_desktop,
+            Strategy::Activity => config.run_activity,
+            Strategy::Unsupported(_) => true,
+        };
+        if !strategy_allowed {
             continue;
         }
         if config.only_orbs
@@ -505,6 +509,18 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                 .is_some_and(|r| r.to_ascii_lowercase().contains("orb"))
         {
             continue;
+        }
+
+        if !jobs[index].view.completed {
+            if let Some(limit) = daily_limit {
+                let done_today = daily_stats.count_for(&account_key, &today);
+                if done_today >= limit {
+                    emit(EngineEvent::Log(LogEntry::info(format!(
+                        "{who}: daily quest limit reached ({done_today}/{limit}), stopping pass"
+                    ))));
+                    break;
+                }
+            }
         }
 
         // A person does not start the next quest on the second the previous one
@@ -580,21 +596,12 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
                         error.log_entry(&format!("{who}: «{}»", jobs[index].view.name)),
                     ));
                     emit_jobs(&emit, &account_key, &jobs, single_mode);
+                    if error.is_unauthorized() {
+                        break;
+                    }
                     continue;
                 }
             }
-        }
-
-        // Already complete: there is nothing to drive, only a reward to claim.
-        if jobs[index].view.completed {
-            if config.claim_rewards && !jobs[index].view.claimed {
-                if !sleep_interruptible(pacing.before_claim(), &stop) {
-                    break;
-                }
-                claim(&api, &mut jobs[index], &who, &emit);
-                emit_jobs(&emit, &account_key, &jobs, single_mode);
-            }
-            continue;
         }
 
         jobs[index].view.state = QuestState::Running;
@@ -675,11 +682,16 @@ pub fn run(config: RunConfig, emit: impl Fn(EngineEvent) + Send + 'static) {
         };
 
         if let Err(error) = outcome {
+            let unauthorized = error.is_unauthorized();
             jobs[index].view.state = QuestState::Failed;
             jobs[index].view.detail = Some(error.message());
             emit(EngineEvent::Log(
                 error.log_entry(&format!("{who}: «{}»", jobs[index].view.name)),
             ));
+            if unauthorized {
+                emit_jobs(&emit, &account_key, &jobs, single_mode);
+                break;
+            }
         } else if jobs[index].view.state == QuestState::Running && !jobs[index].view.completed {
             // The loop ended without Discord marking the quest complete (stop
             // request, deadline, or a partial pass). Leave it available.

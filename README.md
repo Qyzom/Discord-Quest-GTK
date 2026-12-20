@@ -4,7 +4,7 @@
 
 # QQuests (Discord-Quest-GTK)
 
-[![Version](https://img.shields.io/badge/Version-v1.1.1-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.2.0-blue.svg)](https://github.com/Qyzom/Discord-Quest-GTK/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021_Edition-orange.svg)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-GTK4_%2B_Libadwaita-blueviolet.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
@@ -36,8 +36,8 @@ Native Linux Discord Quest manager and auto-completer built with **Rust**, **GTK
 ## Features
 
 - **Automatic Token Discovery:** Scans local Discord clients (Stable, PTB, Canary, Vesktop, Vencord, Flatpak/Snap) for active session tokens.
-- **Encrypted Token Vault (`tokens.enc`):** Opt-in AES-256-GCM encrypted on-disk token storage (`0600`) when **Remember accounts** is enabled in Settings.
-- **Quest Strategies:** Supports `WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`, `PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, and `ACHIEVEMENT_IN_ACTIVITY` quests via `/video-progress` and `/heartbeat`.
+- **Encrypted Token Vault (`tokens.enc`):** Opt-in AES-256-GCM encrypted on-disk token storage (`0600`) when **Save tokens encrypted on disk** is enabled in Settings.
+- **Quest Strategies:** Supports `WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`, `PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, `PLAY_ACTIVITY`, and `ACHIEVEMENT_IN_ACTIVITY` quests via `/video-progress` and `/heartbeat`.
 - **Realistic Pacing & Time Spoofing:** Configurable heartbeat jitter (`28–52s`), warmup (`15–75s`), inter-quest delays (`180–600s`), start/pre-claim gaps (`45–240s`), daily quest limits with per-day jitter, local active-hours windows with boundary jitter, session breaks, and jittered auto-polling.
 - **7-Language UI (`i18n`):** Native localization in English, Russian, Ukrainian, German, Spanish, French, and Chinese.
 - **System Tray & Autostart:** Optional `ksni` StatusNotifierItem tray integration and `--minimized` autostart support.
@@ -57,7 +57,7 @@ cargo build --release
 ./target/release/discord-quest-gtk
 ```
 
-Requires Rust 1.82+, GTK4 (`libgtk-4-dev`), and Libadwaita (`libadwaita-1-dev`).
+Requires Rust 1.82+, GTK4 (`libgtk-4-dev`), Libadwaita (`libadwaita-1-dev`), and D-Bus (`libdbus-1-dev`).
 
 ---
 
@@ -68,7 +68,9 @@ discord-quest-gtk
 discord-quest-gtk --minimized
 ```
 
-On the **Accounts** tab, use the trash button to remove an unverified account. If **Remember accounts** is enabled, this also removes it from the encrypted vault. A later scan can rediscover an account still present in a client profile.
+- **Accounts:** Discovered profiles are verified against Discord (`GET /users/@me`). Use the trash button to remove an unverified account (and remove it from `tokens.enc` if vault storage is enabled). A later scan can rediscover an account still present in a client profile.
+- **Quests:** Filter by status (`All`, `Available`, `Completed`), switch between verified accounts, run all eligible quests or a single quest, and claim completed rewards.
+- **Settings:** Configure language, Adwaita color scheme (`System`, `Light`, `Dark`), quest type filters, realistic pacing windows, daily limits, active hours, and tray/autostart behavior. Settings are saved to `~/.config/discord-quest-gtk/settings.json` (`0600`).
 
 ---
 

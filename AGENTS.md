@@ -51,7 +51,7 @@ Discord-Quest-GTK/
 ### Key Invariants
 - Never log raw Discord tokens (`SecretToken` redaction).
 - On-disk token persistence (`tokens.enc`) is strictly opt-in (`Settings::remember_accounts`), encrypted with AES-256-GCM (`0600`), and plaintext buffers are zeroized after use.
-- Supported quest strategies: `WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`, `PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, `ACHIEVEMENT_IN_ACTIVITY`.
+- Supported quest strategies: `WATCH_VIDEO`, `WATCH_VIDEO_ON_MOBILE`, `PLAY_ON_DESKTOP`, `STREAM_ON_DESKTOP`, `PLAY_ACTIVITY`, `ACHIEVEMENT_IN_ACTIVITY`.
 - 7 UI languages supported (`en`, `ru`, `uk`, `de`, `es`, `fr`, `zh`).
 
 ---

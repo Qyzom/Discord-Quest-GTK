@@ -1,12 +1,11 @@
 //! Encrypted on-disk token vault (AES-256-GCM).
 //!
 //! Opt-in only (`Settings::remember_accounts`). Stores discovered tokens encrypted
-//! with a key derived from `/etc/machine-id`, the current user's home/uid, and
-//! a domain separator, using a fresh 96-bit random nonce per write.
+//! with a key derived from `/etc/machine-id`, the current user's name and home
+//! directory, and a domain separator, using a fresh 96-bit random nonce per write.
 
 use std::fs;
 use std::io;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use aes_gcm::aead::{Aead, KeyInit};
@@ -15,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, Zeroizing};
 
-use super::config::settings_path;
+use super::config::{settings_path, write_private_atomic};
 
 const VAULT_FILE: &str = "tokens.enc";
 const MAGIC: &[u8; 4] = b"DQV1";
@@ -72,7 +71,11 @@ pub fn save_tokens(entries: &[StoredToken]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
+    let blob = seal_tokens(entries)?;
+    write_private_atomic(&path, &blob)
+}
 
+fn seal_tokens(entries: &[StoredToken]) -> io::Result<Vec<u8>> {
     let plaintext = Zeroizing::new(serde_json::to_vec(entries).map_err(io::Error::other)?);
     let mut key = derive_key();
     let cipher = Aes256Gcm::new_from_slice(&key).map_err(io::Error::other)?;
@@ -90,23 +93,7 @@ pub fn save_tokens(entries: &[StoredToken]) -> io::Result<()> {
     blob.extend_from_slice(MAGIC);
     blob.extend_from_slice(&nonce_bytes);
     blob.extend_from_slice(&ciphertext);
-
-    let tmp_path = path.with_extension("enc.tmp");
-    {
-        use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&tmp_path)?;
-        file.write_all(&blob)?;
-        file.sync_all()?;
-    }
-    fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o600))?;
-    fs::rename(&tmp_path, &path)?;
-    Ok(())
+    Ok(blob)
 }
 
 pub fn load_tokens() -> Vec<StoredToken> {
@@ -114,6 +101,10 @@ pub fn load_tokens() -> Vec<StoredToken> {
     let Ok(blob) = fs::read(&path) else {
         return Vec::new();
     };
+    open_tokens(&blob)
+}
+
+fn open_tokens(blob: &[u8]) -> Vec<StoredToken> {
     if blob.len() < MAGIC.len() + 12 || &blob[..MAGIC.len()] != MAGIC {
         return Vec::new();
     }
@@ -134,4 +125,40 @@ pub fn load_tokens() -> Vec<StoredToken> {
 
 pub fn clear_tokens() {
     let _ = fs::remove_file(vault_path());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seal_and_open_roundtrip() {
+        let entries = vec![StoredToken {
+            user_id: Some(123456789012345678),
+            token: "secret-test-token".to_string(),
+            client_name: "Discord".to_string(),
+        }];
+        let blob = seal_tokens(&entries).expect("seal");
+        assert_eq!(&blob[..4], MAGIC);
+        let decoded = open_tokens(&blob);
+        assert_eq!(decoded.len(), 1);
+        assert_eq!(decoded[0].user_id, Some(123456789012345678));
+        assert_eq!(decoded[0].token, "secret-test-token");
+        assert_eq!(decoded[0].client_name, "Discord");
+    }
+
+    #[test]
+    fn open_rejects_corrupted_or_wrong_magic_blobs() {
+        assert!(open_tokens(b"").is_empty());
+        assert!(open_tokens(b"NOPE1234567890123456").is_empty());
+        let mut blob = seal_tokens(&[StoredToken {
+            user_id: None,
+            token: "mfa.abc".to_string(),
+            client_name: "Vesktop".to_string(),
+        }])
+        .expect("seal");
+        let last = blob.len() - 1;
+        blob[last] ^= 0xff;
+        assert!(open_tokens(&blob).is_empty());
+    }
 }

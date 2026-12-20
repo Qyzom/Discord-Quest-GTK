@@ -394,6 +394,15 @@ pub fn parse_rfc3339(input: &str) -> Option<i64> {
     if input.len() < 20 {
         return None;
     }
+    let bytes = input.as_bytes();
+    if bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !matches!(bytes[10], b'T' | b't' | b' ')
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+    {
+        return None;
+    }
     let year: i64 = input.get(0..4)?.parse().ok()?;
     let month: i64 = input.get(5..7)?.parse().ok()?;
     let day: i64 = input.get(8..10)?.parse().ok()?;
@@ -418,7 +427,7 @@ pub fn parse_rfc3339(input: &str) -> Option<i64> {
         rest = &after_dot[digits..];
     }
 
-    let offset = if let Some(stripped) = rest.strip_prefix('Z') {
+    let offset = if let Some(stripped) = rest.strip_prefix(['Z', 'z']) {
         if !stripped.is_empty() {
             return None;
         }
@@ -477,5 +486,11 @@ mod tests {
         assert_eq!(parse_rfc3339(""), None);
         assert_eq!(parse_rfc3339("not a date"), None);
         assert_eq!(parse_rfc3339("2026-12-08T04:00:00"), None);
+        assert_eq!(parse_rfc3339("2026x12x08T04:00:00Z"), None);
+    }
+
+    #[test]
+    fn parses_lowercase_z() {
+        assert_eq!(parse_rfc3339("1970-01-01t00:00:00z"), Some(0));
     }
 }

@@ -238,14 +238,6 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         .subtitle(i18n::switch_pacing_sub(lang))
         .active(state.settings.borrow().realistic_pacing)
         .build();
-    {
-        let settings = state.settings();
-        pacing_row.connect_active_notify(move |row| {
-            let mut settings = settings.borrow_mut();
-            settings.realistic_pacing = row.is_active();
-            let _ = settings.save();
-        });
-    }
     antifraud.add(&pacing_row);
 
     let suspension_row = adw::SwitchRow::builder()
@@ -394,6 +386,34 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
     }
     antifraud.add(&session_break_row);
 
+    {
+        let settings = state.settings();
+        let sync_pacing_sensitivity = {
+            let hb_min = hb_min_row.clone();
+            let hb_max = hb_max_row.clone();
+            let gap_min = gap_min_row.clone();
+            let gap_max = gap_max_row.clone();
+            let warmup = warmup_row.clone();
+            let session_break = session_break_row.clone();
+            move |enabled: bool| {
+                hb_min.set_sensitive(enabled);
+                hb_max.set_sensitive(enabled);
+                gap_min.set_sensitive(enabled);
+                gap_max.set_sensitive(enabled);
+                warmup.set_sensitive(enabled);
+                session_break.set_sensitive(enabled);
+            }
+        };
+        sync_pacing_sensitivity(state.settings.borrow().realistic_pacing);
+        pacing_row.connect_active_notify(move |row| {
+            let active = row.is_active();
+            sync_pacing_sensitivity(active);
+            let mut settings = settings.borrow_mut();
+            settings.realistic_pacing = active;
+            let _ = settings.save();
+        });
+    }
+
     let daily_limit_row = spin_row(
         i18n::settings_daily_limit(lang),
         state.settings.borrow().max_quests_per_day as f64,
@@ -433,14 +453,6 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         .subtitle(i18n::settings_active_hours_sub(lang))
         .active(state.settings.borrow().active_hours_enabled)
         .build();
-    {
-        let settings = state.settings();
-        active_hours_row.connect_active_notify(move |row| {
-            let mut s = settings.borrow_mut();
-            s.active_hours_enabled = row.is_active();
-            let _ = s.save();
-        });
-    }
     antifraud.add(&active_hours_row);
 
     let active_start_row = spin_row(
@@ -493,6 +505,28 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         });
     }
     antifraud.add(&active_jitter_row);
+
+    {
+        let settings = state.settings();
+        let sync_active_sensitivity = {
+            let start = active_start_row.clone();
+            let end = active_end_row.clone();
+            let jitter = active_jitter_row.clone();
+            move |enabled: bool| {
+                start.set_sensitive(enabled);
+                end.set_sensitive(enabled);
+                jitter.set_sensitive(enabled);
+            }
+        };
+        sync_active_sensitivity(state.settings.borrow().active_hours_enabled);
+        active_hours_row.connect_active_notify(move |row| {
+            let active = row.is_active();
+            sync_active_sensitivity(active);
+            let mut s = settings.borrow_mut();
+            s.active_hours_enabled = active;
+            let _ = s.save();
+        });
+    }
     page.add(&antifraud);
 
     // --- Discovery ---------------------------------------------------------
@@ -617,40 +651,7 @@ fn populate(page: &adw::PreferencesPage, state: &Rc<State>) {
         .build();
     version_row.add_prefix(&gtk::Image::from_icon_name("help-about-symbolic"));
     version_row.set_activatable(false);
-    let check_updates = gtk::Button::with_label(i18n::settings_check_updates(lang));
-    check_updates.set_valign(gtk::Align::Center);
-    {
-        let event_tx = state.event_tx.clone();
-        check_updates.connect_clicked(move |_| {
-            let tx = event_tx.clone();
-            std::thread::spawn(move || {
-                let res = (|| -> Result<Option<String>, String> {
-                    let client = reqwest::blocking::Client::builder()
-                        .user_agent(concat!("discord-quest-gtk/", env!("CARGO_PKG_VERSION")))
-                        .timeout(std::time::Duration::from_secs(8))
-                        .build()
-                        .map_err(|e| e.to_string())?;
-                    let resp = client
-                        .get("https://api.github.com/repos/Qyzom/Discord-Quest-GTK/releases/latest")
-                        .send()
-                        .map_err(|e| e.to_string())?;
-                    if resp.status() == reqwest::StatusCode::NOT_FOUND {
-                        return Ok(None);
-                    }
-                    let json: serde_json::Value = resp.json().map_err(|e| e.to_string())?;
-                    let tag = json["tag_name"].as_str().unwrap_or("").trim();
-                    let latest = tag.trim_start_matches('v');
-                    let current = env!("CARGO_PKG_VERSION");
-                    if !latest.is_empty() && latest != current {
-                        Ok(Some(tag.to_string()))
-                    } else {
-                        Ok(None)
-                    }
-                })();
-                let _ = tx.send(crate::ui::Event::UpdateChecked(res));
-            });
-        });
-    }
+    let check_updates = state.check_updates_button.clone();
     version_row.add_suffix(&check_updates);
     about_group.add(&version_row);
 

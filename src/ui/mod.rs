@@ -130,6 +130,7 @@ pub struct State {
     clients_box: gtk::Box,
     empty: adw::StatusPage,
     empty_button: gtk::Button,
+    check_updates_button: gtk::Button,
     settings_host: gtk::Box,
     tab_buttons: [gtk::ToggleButton; 4],
     spinner: gtk::Spinner,
@@ -220,6 +221,9 @@ fn build(app: &adw::Application) {
     empty_button.add_css_class("pill");
     empty.set_child(Some(&empty_button));
 
+    let check_updates_button = gtk::Button::with_label(i18n::settings_check_updates(lang));
+    check_updates_button.set_valign(gtk::Align::Center);
+
     let accounts_box = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(design::SPACE_MD)
@@ -280,6 +284,7 @@ fn build(app: &adw::Application) {
         clients_box,
         empty,
         empty_button: empty_button.clone(),
+        check_updates_button,
         settings_host,
         tab_buttons: [
             tab_quests_btn.clone(),
@@ -526,9 +531,21 @@ fn build_quests_controls(state: &Rc<State>) {
 
 fn rebuild_settings_page(state: &Rc<State>) {
     design::clear_box(&state.settings_host);
+    state
+        .check_updates_button
+        .set_label(i18n::settings_check_updates(state.lang()));
+    if let Some(parent) = state.check_updates_button.parent() {
+        if let Some(row) = parent.downcast_ref::<adw::ActionRow>() {
+            row.remove(&state.check_updates_button);
+        }
+    }
     let page = settings::build(state);
     page.set_vexpand(true);
     state.settings_host.append(&page);
+}
+
+fn rebuild_settings_page_update_button(state: &State, sensitive: bool) {
+    state.check_updates_button.set_sensitive(sensitive);
 }
 
 fn connect_controls(
@@ -542,8 +559,46 @@ fn connect_controls(
         let state = state.clone();
         button.connect_clicked(move |_| state.scan());
     }
-    let state = state.clone();
-    quests_load_button.connect_clicked(move |_| state.fetch_quests(None));
+    {
+        let state = state.clone();
+        quests_load_button.connect_clicked(move |_| state.fetch_quests(None));
+    }
+    {
+        let event_tx = state.event_tx.clone();
+        state.check_updates_button.connect_clicked(move |btn| {
+            btn.set_sensitive(false);
+            let tx = event_tx.clone();
+            std::thread::spawn(move || {
+                let res = (|| -> Result<Option<String>, String> {
+                    let client = reqwest::blocking::Client::builder()
+                        .user_agent(concat!("discord-quest-gtk/", env!("CARGO_PKG_VERSION")))
+                        .timeout(std::time::Duration::from_secs(8))
+                        .build()
+                        .map_err(|e| e.to_string())?;
+                    let resp = client
+                        .get("https://api.github.com/repos/Qyzom/Discord-Quest-GTK/releases/latest")
+                        .send()
+                        .map_err(|e| e.to_string())?;
+                    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+                        return Ok(None);
+                    }
+                    if !resp.status().is_success() {
+                        return Err(format!("HTTP {}", resp.status().as_u16()));
+                    }
+                    let json: serde_json::Value = resp.json().map_err(|e| e.to_string())?;
+                    let tag = json["tag_name"].as_str().unwrap_or("").trim();
+                    let latest = tag.trim_start_matches('v');
+                    let current = env!("CARGO_PKG_VERSION");
+                    if !latest.is_empty() && latest != current {
+                        Ok(Some(tag.to_string()))
+                    } else {
+                        Ok(None)
+                    }
+                })();
+                let _ = tx.send(Event::UpdateChecked(res));
+            });
+        });
+    }
 }
 
 fn spawn_worker(commands: Receiver<Command>, events: Sender<Event>) {
@@ -842,9 +897,10 @@ impl State {
         }
 
         let mut accounts = self.accounts.borrow_mut();
-        let Some(index) = accounts.iter().position(|account| {
-            account.key == key && account.verification != Verification::Valid
-        }) else {
+        let Some(index) = accounts
+            .iter()
+            .position(|account| account.key == key && account.verification != Verification::Valid)
+        else {
             return;
         };
 
@@ -920,7 +976,11 @@ impl State {
                     .map(|account| {
                         (
                             account.token.clone(),
-                            account.user_id,
+                            account
+                                .identity
+                                .as_ref()
+                                .map(|id| id.id.clone())
+                                .or_else(|| account.user_id.map(|id| id.to_string())),
                             account.display_name(),
                         )
                     })
@@ -1041,6 +1101,10 @@ impl State {
                 self.profiles_checked.set(report.profiles_checked);
                 self.accounts.replace(report.accounts);
                 self.clients.replace(report.clients);
+                self.account_blocks.borrow_mut().clear();
+                self.quests.borrow_mut().clear();
+                build_quests_controls(self);
+                quests::render(self);
                 for entry in &report.log {
                     self.append_log(entry);
                 }
@@ -1283,18 +1347,21 @@ impl State {
                     }
                 }
             },
-            Event::UpdateChecked(result) => match result {
-                Ok(Some(tag)) => {
-                    self.show_toast(&format!("New release available: {tag}"));
+            Event::UpdateChecked(result) => {
+                rebuild_settings_page_update_button(self, true);
+                match result {
+                    Ok(Some(tag)) => {
+                        self.show_toast(&format!("New release available: {tag}"));
+                    }
+                    Ok(None) => {
+                        self.show_toast(i18n::toast_up_to_date(lang));
+                    }
+                    Err(err) => {
+                        self.append_log(&LogEntry::warn(format!("Update check failed: {err}")));
+                        self.show_toast(&format!("Update check failed: {err}"));
+                    }
                 }
-                Ok(None) => {
-                    self.show_toast(i18n::toast_up_to_date(lang));
-                }
-                Err(err) => {
-                    self.append_log(&LogEntry::warn(format!("Update check failed: {err}")));
-                    self.show_toast(&format!("Update check failed: {err}"));
-                }
-            },
+            }
         }
     }
 

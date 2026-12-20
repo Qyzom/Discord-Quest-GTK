@@ -2,6 +2,26 @@
 
 All notable changes to **Discord-Quest-GTK** will be documented in this file.
 
+## [1.2.0] - 2026-12-20
+
+### Highlights
+- Enabled quest execution for MFA accounts (`identity.id` fallback when token carries no embedded snowflake).
+- Disabled dependent pacing and active-hours controls in Settings when their parent toggle is off.
+- Added unit tests for encrypted vault `seal_tokens` / `open_tokens` roundtrip and corruption rejection.
+
+### Bug Fixes
+- Skip `403` / `404` guilds when searching for a fallback voice `stream_key` instead of aborting the whole lookup.
+- Clear stale quest lists and account block banners on rescan.
+- Stop the quest engine pass immediately on `401 Unauthorized` during enrollment or execution, and apply strategy/Orb filters after completed-quest reward claiming.
+- Enforce strict delimiter checks and lowercase `z` support in `parse_rfc3339`.
+- Prevent concurrent update checks and check HTTP status codes in Settings.
+- Reused a single cached CDN HTTP client for avatar downloads and unified atomic `0600` file writes across config, stats, and vault.
+
+### Documentation & Cleanup
+- Unified core scanner logs to English, updated `README.md` and `AGENTS.md` (added `PLAY_ACTIVITY`, `libdbus-1-dev`, and expanded Usage), and formatted all code with `cargo fmt`.
+
+**Full Changelog**: https://github.com/Qyzom/Discord-Quest-GTK/compare/v1.1.1...v1.2.0
+
 ## [1.1.1] - 2026-12-14
 
 ### Highlights

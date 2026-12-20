@@ -67,7 +67,11 @@ pub fn render(state: &Rc<State>) {
             if &account.key != only_key {
                 continue;
             }
-        } else if accounts.len() > 1 && accounts.first().is_some_and(|first| first.key != account.key) {
+        } else if accounts.len() > 1
+            && accounts
+                .first()
+                .is_some_and(|first| first.key != account.key)
+        {
             continue;
         }
         let filtered: Vec<&QuestView> = account

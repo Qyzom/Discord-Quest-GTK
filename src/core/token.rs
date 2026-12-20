@@ -59,7 +59,7 @@ impl ClientKind {
             Self::Dorion => "Dorion",
             Self::GoofCord => "GoofCord",
             Self::ScreenAudio => "Discord ScreenAudio",
-            Self::Other => "Другой клиент",
+            Self::Other => "Other client",
         }
     }
 
@@ -121,7 +121,7 @@ pub enum InstallKind {
 impl InstallKind {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Native => "нативно",
+            Self::Native => "Native",
             Self::Flatpak => "Flatpak",
             Self::Snap => "Snap",
         }
@@ -209,8 +209,8 @@ impl Account {
         match &self.identity {
             Some(identity) => identity.display_name(),
             None => match self.user_id {
-                Some(id) => format!("Аккаунт {id}"),
-                None => "Аккаунт без определяемого ID".to_string(),
+                Some(id) => format!("Account {id}"),
+                None => "Account (MFA)".to_string(),
             },
         }
     }
@@ -321,7 +321,7 @@ pub fn scan(home: &Path, config_home: &Path) -> ScanReport {
                 log.push(LogEntry::new(
                     Level::Warn,
                     format!(
-                        "{} ({}): хранилище Local Storage не найдено — {}",
+                        "{} ({}): Local Storage not found — {}",
                         root.client.label(),
                         root.install.label(),
                         root.profile.display()
@@ -504,7 +504,7 @@ fn scan_storage(storage: &Path, log: &mut Vec<LogEntry>) -> StorageOutcome {
         Ok(read_dir) => read_dir,
         Err(err) => {
             log.push(LogEntry::warn(format!(
-                "Не удалось прочитать {}: {err}",
+                "Failed to read {}: {err}",
                 storage.display()
             )));
             return outcome;
@@ -525,7 +525,7 @@ fn scan_storage(storage: &Path, log: &mut Vec<LogEntry>) -> StorageOutcome {
         };
         if metadata.len() > MAX_LEVELDB_FILE {
             log.push(LogEntry::warn(format!(
-                "Пропущен слишком большой файл {} ({} МБ)",
+                "Skipped oversized file {} ({} MB)",
                 file.display(),
                 metadata.len() / (1024 * 1024)
             )));
@@ -535,7 +535,7 @@ fn scan_storage(storage: &Path, log: &mut Vec<LogEntry>) -> StorageOutcome {
             Ok(bytes) => bytes,
             Err(err) => {
                 log.push(LogEntry::warn(format!(
-                    "Не удалось прочитать {}: {err}",
+                    "Failed to read {}: {err}",
                     file.display()
                 )));
                 continue;

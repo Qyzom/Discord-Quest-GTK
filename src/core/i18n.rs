@@ -113,23 +113,68 @@ pub fn app_title(_lang: Lang) -> &'static str {
 }
 
 pub fn tab_quests(lang: Lang) -> &'static str {
-    t(lang, "Quests", "Квесты", "Квести", "Quests", "Misiones", "Quêtes", "任务")
+    t(
+        lang,
+        "Quests",
+        "Квесты",
+        "Квести",
+        "Quests",
+        "Misiones",
+        "Quêtes",
+        "任务",
+    )
 }
 
 pub fn tab_accounts(lang: Lang) -> &'static str {
-    t(lang, "Accounts", "Аккаунты", "Акаунти", "Konten", "Cuentas", "Comptes", "账号")
+    t(
+        lang,
+        "Accounts",
+        "Аккаунты",
+        "Акаунти",
+        "Konten",
+        "Cuentas",
+        "Comptes",
+        "账号",
+    )
 }
 
 pub fn tab_log(lang: Lang) -> &'static str {
-    t(lang, "Log", "Журнал", "Журнал", "Protokoll", "Registro", "Journal", "日志")
+    t(
+        lang,
+        "Log",
+        "Журнал",
+        "Журнал",
+        "Protokoll",
+        "Registro",
+        "Journal",
+        "日志",
+    )
 }
 
 pub fn tab_settings(lang: Lang) -> &'static str {
-    t(lang, "Settings", "Настройки", "Налаштування", "Einstellungen", "Ajustes", "Paramètres", "设置")
+    t(
+        lang,
+        "Settings",
+        "Настройки",
+        "Налаштування",
+        "Einstellungen",
+        "Ajustes",
+        "Paramètres",
+        "设置",
+    )
 }
 
 pub fn status_ready(lang: Lang) -> &'static str {
-    t(lang, "Ready", "Готово", "Готово", "Bereit", "Listo", "Prêt", "就绪")
+    t(
+        lang,
+        "Ready",
+        "Готово",
+        "Готово",
+        "Bereit",
+        "Listo",
+        "Prêt",
+        "就绪",
+    )
 }
 
 pub fn status_scanning(lang: Lang) -> &'static str {
@@ -335,7 +380,16 @@ pub fn tooltip_stop_all(lang: Lang) -> &'static str {
 }
 
 pub fn quests_controls_title(lang: Lang) -> &'static str {
-    t(lang, "Automation", "Автоматизация", "Автоматизація", "Automatisierung", "Automatización", "Automatisation", "自动化")
+    t(
+        lang,
+        "Automation",
+        "Автоматизация",
+        "Автоматизація",
+        "Automatisierung",
+        "Automatización",
+        "Automatisation",
+        "自动化",
+    )
 }
 
 pub fn quests_controls_desc(lang: Lang) -> &'static str {
@@ -430,7 +484,16 @@ pub fn switch_pacing_sub(lang: Lang) -> &'static str {
 }
 
 pub fn filter_title(lang: Lang) -> &'static str {
-    t(lang, "Quest filter", "Фильтр квестов", "Фільтр квестів", "Quest-Filter", "Filtro de misiones", "Filtre des quêtes", "任务筛选")
+    t(
+        lang,
+        "Quest filter",
+        "Фильтр квестов",
+        "Фільтр квестів",
+        "Quest-Filter",
+        "Filtro de misiones",
+        "Filtre des quêtes",
+        "任务筛选",
+    )
 }
 
 pub fn filter_all(lang: Lang) -> &'static str {
@@ -438,15 +501,42 @@ pub fn filter_all(lang: Lang) -> &'static str {
 }
 
 pub fn filter_available(lang: Lang) -> &'static str {
-    t(lang, "Available", "Доступные", "Доступні", "Verfügbar", "Disponibles", "Disponibles", "可用")
+    t(
+        lang,
+        "Available",
+        "Доступные",
+        "Доступні",
+        "Verfügbar",
+        "Disponibles",
+        "Disponibles",
+        "可用",
+    )
 }
 
 pub fn filter_completed(lang: Lang) -> &'static str {
-    t(lang, "Completed", "Завершённые", "Завершені", "Abgeschlossen", "Completadas", "Terminées", "已完成")
+    t(
+        lang,
+        "Completed",
+        "Завершённые",
+        "Завершені",
+        "Abgeschlossen",
+        "Completadas",
+        "Terminées",
+        "已完成",
+    )
 }
 
 pub fn refresh_quests_title(lang: Lang) -> &'static str {
-    t(lang, "Quest feed", "Лента квестов", "Стрічка квестів", "Quest-Feed", "Lista de misiones", "Liste des quêtes", "任务列表")
+    t(
+        lang,
+        "Quest feed",
+        "Лента квестов",
+        "Стрічка квестів",
+        "Quest-Feed",
+        "Lista de misiones",
+        "Liste des quêtes",
+        "任务列表",
+    )
 }
 
 pub fn refresh_quests_sub(lang: Lang) -> &'static str {
@@ -463,35 +553,107 @@ pub fn refresh_quests_sub(lang: Lang) -> &'static str {
 }
 
 pub fn btn_refresh(lang: Lang) -> &'static str {
-    t(lang, "Refresh", "Обновить", "Оновити", "Aktualisieren", "Actualizar", "Actualiser", "刷新")
+    t(
+        lang,
+        "Refresh",
+        "Обновить",
+        "Оновити",
+        "Aktualisieren",
+        "Actualizar",
+        "Actualiser",
+        "刷新",
+    )
 }
 
 pub fn btn_run(lang: Lang) -> &'static str {
-    t(lang, "Run", "Выполнить", "Виконати", "Starten", "Ejecutar", "Lancer", "运行")
+    t(
+        lang,
+        "Run",
+        "Выполнить",
+        "Виконати",
+        "Starten",
+        "Ejecutar",
+        "Lancer",
+        "运行",
+    )
 }
 
 pub fn btn_stop(lang: Lang) -> &'static str {
-    t(lang, "Stop", "Остановить", "Зупинити", "Stoppen", "Detener", "Arrêter", "停止")
+    t(
+        lang,
+        "Stop",
+        "Остановить",
+        "Зупинити",
+        "Stoppen",
+        "Detener",
+        "Arrêter",
+        "停止",
+    )
 }
 
 pub fn btn_load_quests(lang: Lang) -> &'static str {
-    t(lang, "Load quests", "Загрузить квесты", "Завантажити квести", "Quests laden", "Cargar misiones", "Charger les quêtes", "加载任务")
+    t(
+        lang,
+        "Load quests",
+        "Загрузить квесты",
+        "Завантажити квести",
+        "Quests laden",
+        "Cargar misiones",
+        "Charger les quêtes",
+        "加载任务",
+    )
 }
 
 pub fn btn_rescan(lang: Lang) -> &'static str {
-    t(lang, "Scan again", "Сканировать ещё раз", "Сканувати ще раз", "Erneut scannen", "Escanear de nuevo", "Analyser à nouveau", "重新扫描")
+    t(
+        lang,
+        "Scan again",
+        "Сканировать ещё раз",
+        "Сканувати ще раз",
+        "Erneut scannen",
+        "Escanear de nuevo",
+        "Analyser à nouveau",
+        "重新扫描",
+    )
 }
 
 pub fn btn_scan_now(lang: Lang) -> &'static str {
-    t(lang, "Scan", "Сканировать", "Сканувати", "Scannen", "Escanear", "Analyser", "扫描")
+    t(
+        lang,
+        "Scan",
+        "Сканировать",
+        "Сканувати",
+        "Scannen",
+        "Escanear",
+        "Analyser",
+        "扫描",
+    )
 }
 
 pub fn btn_clear_log(lang: Lang) -> &'static str {
-    t(lang, "Clear log", "Очистить журнал", "Очистити журнал", "Protokoll leeren", "Limpiar registro", "Effacer le journal", "清空日志")
+    t(
+        lang,
+        "Clear log",
+        "Очистить журнал",
+        "Очистити журнал",
+        "Protokoll leeren",
+        "Limpiar registro",
+        "Effacer le journal",
+        "清空日志",
+    )
 }
 
 pub fn quests_empty_title(lang: Lang) -> &'static str {
-    t(lang, "No quests yet", "Квестов пока нет", "Квестів поки немає", "Noch keine Quests", "Sin misiones aún", "Aucune quête", "暂无任务")
+    t(
+        lang,
+        "No quests yet",
+        "Квестов пока нет",
+        "Квестів поки немає",
+        "Noch keine Quests",
+        "Sin misiones aún",
+        "Aucune quête",
+        "暂无任务",
+    )
 }
 
 pub fn quests_empty_desc(lang: Lang) -> &'static str {
@@ -508,7 +670,16 @@ pub fn quests_empty_desc(lang: Lang) -> &'static str {
 }
 
 pub fn accounts_empty_title(lang: Lang) -> &'static str {
-    t(lang, "No accounts found", "Аккаунты не найдены", "Акаунти не знайдено", "Keine Konten gefunden", "No se encontraron cuentas", "Aucun compte trouvé", "未找到账号")
+    t(
+        lang,
+        "No accounts found",
+        "Аккаунты не найдены",
+        "Акаунти не знайдено",
+        "Keine Konten gefunden",
+        "No se encontraron cuentas",
+        "Aucun compte trouvé",
+        "未找到账号",
+    )
 }
 
 pub fn accounts_empty_desc(lang: Lang) -> &'static str {
@@ -550,30 +721,147 @@ pub fn tooltip_run_single(lang: Lang) -> &'static str {
 }
 
 pub fn tooltip_claim_reward(lang: Lang) -> &'static str {
-    t(lang, "Claim reward", "Забрать награду", "Забрати нагороду", "Belohnung abholen", "Reclamar recompensa", "Réclamer la récompense", "领取奖励")
+    t(
+        lang,
+        "Claim reward",
+        "Забрать награду",
+        "Забрати нагороду",
+        "Belohnung abholen",
+        "Reclamar recompensa",
+        "Réclamer la récompense",
+        "领取奖励",
+    )
 }
 
 pub fn strategy_label(lang: Lang, strategy: crate::core::quest::Strategy) -> &'static str {
     use crate::core::quest::Strategy;
     match strategy {
-        Strategy::Video => t(lang, "video", "видео", "відео", "Video", "vídeo", "vidéo", "视频"),
-        Strategy::Desktop => t(lang, "desktop game", "игра на ПК", "гра на ПК", "Desktop-Spiel", "juego de PC", "jeu PC", "桌面游戏"),
-        Strategy::Stream => t(lang, "desktop stream", "стрим на ПК", "стрім на ПК", "Desktop-Stream", "stream de PC", "stream PC", "桌面直播"),
-        Strategy::Activity => t(lang, "activity", "активность", "активність", "Aktivität", "actividad", "activité", "活动"),
-        Strategy::Unsupported(_) => t(lang, "unsupported", "недоступно", "недоступно", "nicht unterstützt", "no compatible", "non supporté", "不支持"),
+        Strategy::Video => t(
+            lang,
+            "video",
+            "видео",
+            "відео",
+            "Video",
+            "vídeo",
+            "vidéo",
+            "视频",
+        ),
+        Strategy::Desktop => t(
+            lang,
+            "desktop game",
+            "игра на ПК",
+            "гра на ПК",
+            "Desktop-Spiel",
+            "juego de PC",
+            "jeu PC",
+            "桌面游戏",
+        ),
+        Strategy::Stream => t(
+            lang,
+            "desktop stream",
+            "стрим на ПК",
+            "стрім на ПК",
+            "Desktop-Stream",
+            "stream de PC",
+            "stream PC",
+            "桌面直播",
+        ),
+        Strategy::Activity => t(
+            lang,
+            "activity",
+            "активность",
+            "активність",
+            "Aktivität",
+            "actividad",
+            "activité",
+            "活动",
+        ),
+        Strategy::Unsupported(_) => t(
+            lang,
+            "unsupported",
+            "недоступно",
+            "недоступно",
+            "nicht unterstützt",
+            "no compatible",
+            "non supporté",
+            "不支持",
+        ),
     }
 }
 
 pub fn state_label(lang: Lang, state: crate::core::engine::QuestState) -> &'static str {
     use crate::core::engine::QuestState;
     match state {
-        QuestState::Available => t(lang, "available", "доступен", "доступний", "verfügbar", "disponible", "disponible", "可用"),
-        QuestState::Running => t(lang, "running", "выполняется", "виконується", "läuft", "en curso", "en cours", "运行中"),
-        QuestState::Completed => t(lang, "completed", "выполнен", "виконано", "fertig", "completada", "terminée", "已完成"),
-        QuestState::Claimed => t(lang, "claimed", "получено", "отримано", "abgeholt", "reclamada", "réclamée", "已领取"),
-        QuestState::Expired => t(lang, "expired", "истёк", "минуло", "abgelaufen", "expirada", "expirée", "已过期"),
-        QuestState::Skipped => t(lang, "skipped", "пропущен", "пропущено", "übersprungen", "omitida", "ignorée", "已跳过"),
-        QuestState::Failed => t(lang, "failed", "ошибка", "помилка", "fehlgeschlagen", "error", "échec", "失败"),
+        QuestState::Available => t(
+            lang,
+            "available",
+            "доступен",
+            "доступний",
+            "verfügbar",
+            "disponible",
+            "disponible",
+            "可用",
+        ),
+        QuestState::Running => t(
+            lang,
+            "running",
+            "выполняется",
+            "виконується",
+            "läuft",
+            "en curso",
+            "en cours",
+            "运行中",
+        ),
+        QuestState::Completed => t(
+            lang,
+            "completed",
+            "выполнен",
+            "виконано",
+            "fertig",
+            "completada",
+            "terminée",
+            "已完成",
+        ),
+        QuestState::Claimed => t(
+            lang,
+            "claimed",
+            "получено",
+            "отримано",
+            "abgeholt",
+            "reclamada",
+            "réclamée",
+            "已领取",
+        ),
+        QuestState::Expired => t(
+            lang,
+            "expired",
+            "истёк",
+            "минуло",
+            "abgelaufen",
+            "expirada",
+            "expirée",
+            "已过期",
+        ),
+        QuestState::Skipped => t(
+            lang,
+            "skipped",
+            "пропущен",
+            "пропущено",
+            "übersprungen",
+            "omitida",
+            "ignorée",
+            "已跳过",
+        ),
+        QuestState::Failed => t(
+            lang,
+            "failed",
+            "ошибка",
+            "помилка",
+            "fehlgeschlagen",
+            "error",
+            "échec",
+            "失败",
+        ),
     }
 }
 
@@ -613,7 +901,17 @@ pub fn expires_label(lang: Lang, secs: i64) -> String {
             Lang::Zh => format!("剩余 {h} 小时"),
         }
     } else {
-        t(lang, "expired", "истёк", "минуло", "abgelaufen", "expirada", "expirée", "已过期").to_string()
+        t(
+            lang,
+            "expired",
+            "истёк",
+            "минуло",
+            "abgelaufen",
+            "expirada",
+            "expirée",
+            "已过期",
+        )
+        .to_string()
     }
 }
 
@@ -635,7 +933,16 @@ pub fn accounts_group_desc(lang: Lang) -> &'static str {
 }
 
 pub fn clients_group_title(lang: Lang) -> &'static str {
-    t(lang, "Discord Clients", "Клиенты Discord", "Клієнти Discord", "Discord-Clients", "Clientes de Discord", "Clients Discord", "Discord 客户端")
+    t(
+        lang,
+        "Discord Clients",
+        "Клиенты Discord",
+        "Клієнти Discord",
+        "Discord-Clients",
+        "Clientes de Discord",
+        "Clients Discord",
+        "Discord 客户端",
+    )
 }
 
 pub fn clients_group_desc(lang: Lang, checked: usize) -> String {
@@ -653,10 +960,46 @@ pub fn clients_group_desc(lang: Lang, checked: usize) -> String {
 pub fn verify_badge(lang: Lang, v: crate::core::token::Verification) -> &'static str {
     use crate::core::token::Verification;
     match v {
-        Verification::Unknown => t(lang, "unverified", "не проверен", "не перевірено", "ungeprüft", "sin verificar", "non vérifié", "未验证"),
-        Verification::Valid => t(lang, "verified", "подтверждён", "підтверджено", "bestätigt", "verificada", "vérifié", "已验证"),
-        Verification::Invalid => t(lang, "invalid", "недействителен", "недійсний", "ungültig", "inválido", "invalide", "无效"),
-        Verification::Error => t(lang, "check failed", "ошибка проверки", "помилка перевірки", "Prüfung fehlgeschlagen", "error al verificar", "échec de vérification", "验证失败"),
+        Verification::Unknown => t(
+            lang,
+            "unverified",
+            "не проверен",
+            "не перевірено",
+            "ungeprüft",
+            "sin verificar",
+            "non vérifié",
+            "未验证",
+        ),
+        Verification::Valid => t(
+            lang,
+            "verified",
+            "подтверждён",
+            "підтверджено",
+            "bestätigt",
+            "verificada",
+            "vérifié",
+            "已验证",
+        ),
+        Verification::Invalid => t(
+            lang,
+            "invalid",
+            "недействителен",
+            "недійсний",
+            "ungültig",
+            "inválido",
+            "invalide",
+            "无效",
+        ),
+        Verification::Error => t(
+            lang,
+            "check failed",
+            "ошибка проверки",
+            "помилка перевірки",
+            "Prüfung fehlgeschlagen",
+            "error al verificar",
+            "échec de vérification",
+            "验证失败",
+        ),
     }
 }
 
@@ -674,7 +1017,16 @@ pub fn tooltip_verify_account(lang: Lang) -> &'static str {
 }
 
 pub fn token_row_title(lang: Lang) -> &'static str {
-    t(lang, "Token", "Токен", "Токен", "Token", "Token", "Jeton", "令牌")
+    t(
+        lang,
+        "Token",
+        "Токен",
+        "Токен",
+        "Token",
+        "Token",
+        "Jeton",
+        "令牌",
+    )
 }
 
 pub fn token_row_sub(lang: Lang, len: usize) -> String {
@@ -690,7 +1042,16 @@ pub fn token_row_sub(lang: Lang, len: usize) -> String {
 }
 
 pub fn profile_updated_title(lang: Lang) -> &'static str {
-    t(lang, "Profile updated", "Профиль обновлён", "Профіль оновлено", "Profil aktualisiert", "Perfil actualizado", "Profil mis à jour", "配置更新时间")
+    t(
+        lang,
+        "Profile updated",
+        "Профиль обновлён",
+        "Профіль оновлено",
+        "Profil aktualisiert",
+        "Perfil actualizado",
+        "Profil mis à jour",
+        "配置更新时间",
+    )
 }
 
 pub fn client_tokens_count(lang: Lang, count: usize) -> String {
@@ -719,11 +1080,29 @@ pub fn client_encrypted_hint(lang: Lang) -> &'static str {
 }
 
 pub fn settings_appearance_title(lang: Lang) -> &'static str {
-    t(lang, "Appearance & Language", "Внешний вид и язык", "Вигляд і мова", "Darstellung & Sprache", "Apariencia e idioma", "Apparence et langue", "外观与语言")
+    t(
+        lang,
+        "Appearance & Language",
+        "Внешний вид и язык",
+        "Вигляд і мова",
+        "Darstellung & Sprache",
+        "Apariencia e idioma",
+        "Apparence et langue",
+        "外观与语言",
+    )
 }
 
 pub fn settings_language_title(lang: Lang) -> &'static str {
-    t(lang, "Interface language", "Язык интерфейса", "Мова інтерфейсу", "Oberflächensprache", "Idioma de la interfaz", "Langue de l'interface", "界面语言")
+    t(
+        lang,
+        "Interface language",
+        "Язык интерфейса",
+        "Мова інтерфейсу",
+        "Oberflächensprache",
+        "Idioma de la interfaz",
+        "Langue de l'interface",
+        "界面语言",
+    )
 }
 
 pub fn settings_language_sub(lang: Lang) -> &'static str {
@@ -740,23 +1119,68 @@ pub fn settings_language_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_theme_title(lang: Lang) -> &'static str {
-    t(lang, "Color scheme", "Тема оформления", "Тема оформлення", "Farbschema", "Tema de color", "Thème", "配色方案")
+    t(
+        lang,
+        "Color scheme",
+        "Тема оформления",
+        "Тема оформлення",
+        "Farbschema",
+        "Tema de color",
+        "Thème",
+        "配色方案",
+    )
 }
 
 pub fn settings_theme_system(lang: Lang) -> &'static str {
-    t(lang, "System", "Системная", "Системна", "System", "Sistema", "Système", "跟随系统")
+    t(
+        lang,
+        "System",
+        "Системная",
+        "Системна",
+        "System",
+        "Sistema",
+        "Système",
+        "跟随系统",
+    )
 }
 
 pub fn settings_theme_light(lang: Lang) -> &'static str {
-    t(lang, "Light", "Светлая", "Світла", "Hell", "Claro", "Clair", "浅色")
+    t(
+        lang,
+        "Light",
+        "Светлая",
+        "Світла",
+        "Hell",
+        "Claro",
+        "Clair",
+        "浅色",
+    )
 }
 
 pub fn settings_theme_dark(lang: Lang) -> &'static str {
-    t(lang, "Dark", "Тёмная", "Темна", "Dunkel", "Oscuro", "Sombre", "深色")
+    t(
+        lang,
+        "Dark",
+        "Тёмная",
+        "Темна",
+        "Dunkel",
+        "Oscuro",
+        "Sombre",
+        "深色",
+    )
 }
 
 pub fn settings_discovery_title(lang: Lang) -> &'static str {
-    t(lang, "Discovery", "Обнаружение", "Пошук", "Erkennung", "Detección", "Détection", "会话发现")
+    t(
+        lang,
+        "Discovery",
+        "Обнаружение",
+        "Пошук",
+        "Erkennung",
+        "Detección",
+        "Détection",
+        "会话发现",
+    )
 }
 
 pub fn settings_discovery_desc(lang: Lang) -> &'static str {
@@ -773,7 +1197,16 @@ pub fn settings_discovery_desc(lang: Lang) -> &'static str {
 }
 
 pub fn settings_verify_start_title(lang: Lang) -> &'static str {
-    t(lang, "Verify tokens on startup", "Проверять токены при запуске", "Перевіряти токени при запуску", "Token beim Start prüfen", "Verificar tokens al iniciar", "Vérifier les jetons au démarrage", "启动时验证令牌")
+    t(
+        lang,
+        "Verify tokens on startup",
+        "Проверять токены при запуске",
+        "Перевіряти токени при запуску",
+        "Token beim Start prüfen",
+        "Verificar tokens al iniciar",
+        "Vérifier les jetons au démarrage",
+        "启动时验证令牌",
+    )
 }
 
 pub fn settings_verify_start_sub(lang: Lang) -> &'static str {
@@ -790,7 +1223,16 @@ pub fn settings_verify_start_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_show_paths_title(lang: Lang) -> &'static str {
-    t(lang, "Show profile paths", "Показывать пути профилей", "Показувати шляхи профілів", "Profilpfade anzeigen", "Mostrar rutas de perfil", "Afficher les chemins de profil", "显示配置路径")
+    t(
+        lang,
+        "Show profile paths",
+        "Показывать пути профилей",
+        "Показувати шляхи профілів",
+        "Profilpfade anzeigen",
+        "Mostrar rutas de perfil",
+        "Afficher les chemins de profil",
+        "显示配置路径",
+    )
 }
 
 pub fn settings_show_paths_sub(lang: Lang) -> &'static str {
@@ -807,7 +1249,16 @@ pub fn settings_show_paths_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_rescan_title(lang: Lang) -> &'static str {
-    t(lang, "Rescan now", "Пересканировать сейчас", "Пересканувати зараз", "Jetzt erneut scannen", "Escanear ahora", "Analyser maintenant", "立即重新扫描")
+    t(
+        lang,
+        "Rescan now",
+        "Пересканировать сейчас",
+        "Пересканувати зараз",
+        "Jetzt erneut scannen",
+        "Escanear ahora",
+        "Analyser maintenant",
+        "立即重新扫描",
+    )
 }
 
 pub fn settings_rescan_sub(lang: Lang) -> &'static str {
@@ -824,11 +1275,29 @@ pub fn settings_rescan_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_privacy_title(lang: Lang) -> &'static str {
-    t(lang, "Privacy & Safety", "Приватность и безопасность", "Приватність і безпека", "Datenschutz & Sicherheit", "Privacidad y seguridad", "Confidentialité et sécurité", "隐私与安全")
+    t(
+        lang,
+        "Privacy & Safety",
+        "Приватность и безопасность",
+        "Приватність і безпека",
+        "Datenschutz & Sicherheit",
+        "Privacidad y seguridad",
+        "Confidentialité et sécurité",
+        "隐私与安全",
+    )
 }
 
 pub fn settings_privacy_mem_title(lang: Lang) -> &'static str {
-    t(lang, "Tokens stay in memory", "Токены не покидают память", "Токени залишаються в пам'яті", "Token bleiben im Speicher", "Los tokens permanecen en memoria", "Les jetons restent en mémoire", "令牌仅保留在内存中")
+    t(
+        lang,
+        "Tokens stay in memory",
+        "Токены не покидают память",
+        "Токени залишаються в пам'яті",
+        "Token bleiben im Speicher",
+        "Los tokens permanecen en memoria",
+        "Les jetons restent en mémoire",
+        "令牌仅保留在内存中",
+    )
 }
 
 pub fn settings_privacy_mem_sub(lang: Lang) -> &'static str {
@@ -845,7 +1314,16 @@ pub fn settings_privacy_mem_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_privacy_risk_title(lang: Lang) -> &'static str {
-    t(lang, "Your account, your risk", "Свой аккаунт — свои риски", "Ваш акаунт — ваші ризики", "Eigenes Konto, eigenes Risiko", "Tu cuenta, tu riesgo", "Votre compte, vos risques", "风险自担")
+    t(
+        lang,
+        "Your account, your risk",
+        "Свой аккаунт — свои риски",
+        "Ваш акаунт — ваші ризики",
+        "Eigenes Konto, eigenes Risiko",
+        "Tu cuenta, tu riesgo",
+        "Votre compte, vos risques",
+        "风险自担",
+    )
 }
 
 pub fn settings_privacy_risk_sub(lang: Lang) -> &'static str {
@@ -862,19 +1340,55 @@ pub fn settings_privacy_risk_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_about_title(lang: Lang) -> &'static str {
-    t(lang, "About", "О приложении", "Про програму", "Über", "Acerca de", "À propos", "关于")
+    t(
+        lang,
+        "About",
+        "О приложении",
+        "Про програму",
+        "Über",
+        "Acerca de",
+        "À propos",
+        "关于",
+    )
 }
 
 pub fn settings_version_title(lang: Lang) -> &'static str {
-    t(lang, "Version & License", "Версия и лицензия", "Версія та ліцензія", "Version & Lizenz", "Versión y licencia", "Version et licence", "版本与许可")
+    t(
+        lang,
+        "Version & License",
+        "Версия и лицензия",
+        "Версія та ліцензія",
+        "Version & Lizenz",
+        "Versión y licencia",
+        "Version et licence",
+        "版本与许可",
+    )
 }
 
 pub fn settings_tray_title(lang: Lang) -> &'static str {
-    t(lang, "System Tray & Autostart", "Системный трей и автозапуск", "Системний трей і автозапуск", "Systemtray & Autostart", "Bandeja e inicio automático", "Zone de notification et démarrage", "系统托盘与自启动")
+    t(
+        lang,
+        "System Tray & Autostart",
+        "Системный трей и автозапуск",
+        "Системний трей і автозапуск",
+        "Systemtray & Autostart",
+        "Bandeja e inicio automático",
+        "Zone de notification et démarrage",
+        "系统托盘与自启动",
+    )
 }
 
 pub fn settings_minimize_tray_title(lang: Lang) -> &'static str {
-    t(lang, "Minimize to tray on close", "Сворачивать в трей при закрытии", "Згортати в трей при закритті", "Beim Schließen ins Tray minimieren", "Minimizar a la bandeja al cerrar", "Réduire dans la barre au lieu de quitter", "关闭时最小化到托盘")
+    t(
+        lang,
+        "Minimize to tray on close",
+        "Сворачивать в трей при закрытии",
+        "Згортати в трей при закритті",
+        "Beim Schließen ins Tray minimieren",
+        "Minimizar a la bandeja al cerrar",
+        "Réduire dans la barre au lieu de quitter",
+        "关闭时最小化到托盘",
+    )
 }
 
 pub fn settings_minimize_tray_sub(lang: Lang) -> &'static str {
@@ -891,7 +1405,16 @@ pub fn settings_minimize_tray_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_start_minimized_title(lang: Lang) -> &'static str {
-    t(lang, "Start minimized to tray", "Запускать свёрнутым в трей", "Запускати згорнутим у трей", "Minimiert im Tray starten", "Iniciar minimizado en la bandeja", "Démarrer réduit dans la barre", "启动时最小化到托盘")
+    t(
+        lang,
+        "Start minimized to tray",
+        "Запускать свёрнутым в трей",
+        "Запускати згорнутим у трей",
+        "Minimiert im Tray starten",
+        "Iniciar minimizado en la bandeja",
+        "Démarrer réduit dans la barre",
+        "启动时最小化到托盘",
+    )
 }
 
 pub fn settings_start_minimized_sub(lang: Lang) -> &'static str {
@@ -908,7 +1431,16 @@ pub fn settings_start_minimized_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_autostart_title(lang: Lang) -> &'static str {
-    t(lang, "Launch on login", "Автозапуск при входе", "Автозапуск при вході", "Beim Anmelden starten", "Iniciar al iniciar sesión", "Lancer à la connexion", "开机自启动")
+    t(
+        lang,
+        "Launch on login",
+        "Автозапуск при входе",
+        "Автозапуск при вході",
+        "Beim Anmelden starten",
+        "Iniciar al iniciar sesión",
+        "Lancer à la connexion",
+        "开机自启动",
+    )
 }
 
 pub fn settings_autostart_sub(lang: Lang) -> &'static str {
@@ -925,19 +1457,55 @@ pub fn settings_autostart_sub(lang: Lang) -> &'static str {
 }
 
 pub fn tray_show_hide(lang: Lang) -> &'static str {
-    t(lang, "Show / Hide", "Показать / Скрыть", "Показати / Сховати", "Anzeigen / Ausblenden", "Mostrar / Ocultar", "Afficher / Masquer", "显示 / 隐藏")
+    t(
+        lang,
+        "Show / Hide",
+        "Показать / Скрыть",
+        "Показати / Сховати",
+        "Anzeigen / Ausblenden",
+        "Mostrar / Ocultar",
+        "Afficher / Masquer",
+        "显示 / 隐藏",
+    )
 }
 
 pub fn tray_run_quests(lang: Lang) -> &'static str {
-    t(lang, "Run Quests", "Выполнить квесты", "Виконати квести", "Quests starten", "Ejecutar misiones", "Lancer les quêtes", "运行任务")
+    t(
+        lang,
+        "Run Quests",
+        "Выполнить квесты",
+        "Виконати квести",
+        "Quests starten",
+        "Ejecutar misiones",
+        "Lancer les quêtes",
+        "运行任务",
+    )
 }
 
 pub fn tray_quit(lang: Lang) -> &'static str {
-    t(lang, "Quit", "Выход", "Вихід", "Beenden", "Salir", "Quitter", "退出")
+    t(
+        lang,
+        "Quit",
+        "Выход",
+        "Вихід",
+        "Beenden",
+        "Salir",
+        "Quitter",
+        "退出",
+    )
 }
 
 pub fn log_empty_title(lang: Lang) -> &'static str {
-    t(lang, "Log is empty", "Журнал пуст", "Журнал порожній", "Protokoll ist leer", "Registro vacío", "Journal vide", "日志为空")
+    t(
+        lang,
+        "Log is empty",
+        "Журнал пуст",
+        "Журнал порожній",
+        "Protokoll ist leer",
+        "Registro vacío",
+        "Journal vide",
+        "日志为空",
+    )
 }
 
 pub fn log_empty_desc(lang: Lang) -> &'static str {
@@ -954,23 +1522,68 @@ pub fn log_empty_desc(lang: Lang) -> &'static str {
 }
 
 pub fn filter_all_accounts(lang: Lang) -> &'static str {
-    t(lang, "All accounts", "Все аккаунты", "Усі акаунти", "Alle Konten", "Todas las cuentas", "Tous les comptes", "所有账号")
+    t(
+        lang,
+        "All accounts",
+        "Все аккаунты",
+        "Усі акаунти",
+        "Alle Konten",
+        "Todas las cuentas",
+        "Tous les comptes",
+        "所有账号",
+    )
 }
 
 pub fn account_label(lang: Lang) -> &'static str {
-    t(lang, "Account", "Аккаунт", "Акаунт", "Konto", "Cuenta", "Compte", "账号")
+    t(
+        lang,
+        "Account",
+        "Аккаунт",
+        "Акаунт",
+        "Konto",
+        "Cuenta",
+        "Compte",
+        "账号",
+    )
 }
 
 pub fn log_limit_label(lang: Lang) -> &'static str {
-    t(lang, "Max lines", "Лимит строк", "Ліміт рядків", "Max. Zeilen", "Límite de líneas", "Max lignes", "最大行数")
+    t(
+        lang,
+        "Max lines",
+        "Лимит строк",
+        "Ліміт рядків",
+        "Max. Zeilen",
+        "Límite de líneas",
+        "Max lignes",
+        "最大行数",
+    )
 }
 
 pub fn settings_antifraud_title(lang: Lang) -> &'static str {
-    t(lang, "Anti-Fraud & Spoofing", "Антифрод и спуфинг", "Антифрод і спуфінг", "Anti-Fraud & Spoofing", "Antifraude y spoofing", "Anti-fraude & Spoofing", "反风控与伪装")
+    t(
+        lang,
+        "Anti-Fraud & Spoofing",
+        "Антифрод и спуфинг",
+        "Антифрод і спуфінг",
+        "Anti-Fraud & Spoofing",
+        "Antifraude y spoofing",
+        "Anti-fraude & Spoofing",
+        "反风控与伪装",
+    )
 }
 
 pub fn settings_respect_suspension_title(lang: Lang) -> &'static str {
-    t(lang, "Respect suspension flags", "Останавливаться при блокировке", "Зупинятися при блокуванні", "Sperr-Flags beachten", "Respetar bloqueos", "Respecter les suspensions", "遵守封禁状态")
+    t(
+        lang,
+        "Respect suspension flags",
+        "Останавливаться при блокировке",
+        "Зупинятися при блокуванні",
+        "Sperr-Flags beachten",
+        "Respetar bloqueos",
+        "Respecter les suspensions",
+        "遵守封禁状态",
+    )
 }
 
 pub fn settings_respect_suspension_sub(lang: Lang) -> &'static str {
@@ -987,7 +1600,16 @@ pub fn settings_respect_suspension_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_spoof_headers_title(lang: Lang) -> &'static str {
-    t(lang, "Client fingerprint", "Отпечаток клиента", "Відбиток клієнта", "Client-Signatur", "Huella del cliente", "Empreinte client", "客户端指纹")
+    t(
+        lang,
+        "Client fingerprint",
+        "Отпечаток клиента",
+        "Відбиток клієнта",
+        "Client-Signatur",
+        "Huella del cliente",
+        "Empreinte client",
+        "客户端指纹",
+    )
 }
 
 pub fn settings_spoof_headers_sub(lang: Lang) -> &'static str {
@@ -1004,15 +1626,42 @@ pub fn settings_spoof_headers_sub(lang: Lang) -> &'static str {
 }
 
 pub fn settings_check_updates(lang: Lang) -> &'static str {
-    t(lang, "Check for updates", "Проверить обновления", "Перевірити оновлення", "Nach Updates suchen", "Buscar actualizaciones", "Vérifier les mises à jour", "检查更新")
+    t(
+        lang,
+        "Check for updates",
+        "Проверить обновления",
+        "Перевірити оновлення",
+        "Nach Updates suchen",
+        "Buscar actualizaciones",
+        "Vérifier les mises à jour",
+        "检查更新",
+    )
 }
 
 pub fn settings_website(lang: Lang) -> &'static str {
-    t(lang, "Repository", "Репозиторий", "Репозиторій", "Repository", "Repositorio", "Dépôt", "项目仓库")
+    t(
+        lang,
+        "Repository",
+        "Репозиторий",
+        "Репозиторій",
+        "Repository",
+        "Repositorio",
+        "Dépôt",
+        "项目仓库",
+    )
 }
 
 pub fn settings_report_issue(lang: Lang) -> &'static str {
-    t(lang, "Report an issue", "Сообщить об ошибке", "Повідомити про помилку", "Problem melden", "Reportar un problema", "Signaler un bug", "反馈问题")
+    t(
+        lang,
+        "Report an issue",
+        "Сообщить об ошибке",
+        "Повідомити про помилку",
+        "Problem melden",
+        "Reportar un problema",
+        "Signaler un bug",
+        "反馈问题",
+    )
 }
 
 pub fn tooltip_remove_account(lang: Lang) -> &'static str {
@@ -1055,35 +1704,107 @@ pub fn toast_remove_account_failed(lang: Lang) -> &'static str {
 }
 
 pub fn toast_up_to_date(lang: Lang) -> &'static str {
-    t(lang, "You are on the latest version", "Установлена актуальная версия", "Встановлено актуальну версію", "Du nutzt die neueste Version", "Tienes la última versión", "Vous utilisez la dernière version", "已是最新版本")
+    t(
+        lang,
+        "You are on the latest version",
+        "Установлена актуальная версия",
+        "Встановлено актуальну версію",
+        "Du nutzt die neueste Version",
+        "Tienes la última versión",
+        "Vous utilisez la dernière version",
+        "已是最新版本",
+    )
 }
 
 pub fn settings_quest_types_title(lang: Lang) -> &'static str {
-    t(lang, "Quest Types", "Типы квестов", "Типи квестів", "Quest-Typen", "Tipos de misiones", "Types de quêtes", "任务类型")
+    t(
+        lang,
+        "Quest Types",
+        "Типы квестов",
+        "Типи квестів",
+        "Quest-Typen",
+        "Tipos de misiones",
+        "Types de quêtes",
+        "任务类型",
+    )
 }
 
 pub fn settings_type_desktop(lang: Lang) -> &'static str {
-    t(lang, "Desktop games (PLAY_ON_DESKTOP)", "Игры на ПК (PLAY_ON_DESKTOP)", "Ігри на ПК (PLAY_ON_DESKTOP)", "Desktop-Spiele (PLAY_ON_DESKTOP)", "Juegos de PC (PLAY_ON_DESKTOP)", "Jeux PC (PLAY_ON_DESKTOP)", "桌面游戏 (PLAY_ON_DESKTOP)")
+    t(
+        lang,
+        "Desktop games (PLAY_ON_DESKTOP)",
+        "Игры на ПК (PLAY_ON_DESKTOP)",
+        "Ігри на ПК (PLAY_ON_DESKTOP)",
+        "Desktop-Spiele (PLAY_ON_DESKTOP)",
+        "Juegos de PC (PLAY_ON_DESKTOP)",
+        "Jeux PC (PLAY_ON_DESKTOP)",
+        "桌面游戏 (PLAY_ON_DESKTOP)",
+    )
 }
 
 pub fn settings_type_video(lang: Lang) -> &'static str {
-    t(lang, "Videos (WATCH_VIDEO)", "Видео (WATCH_VIDEO)", "Відео (WATCH_VIDEO)", "Videos (WATCH_VIDEO)", "Vídeos (WATCH_VIDEO)", "Vidéos (WATCH_VIDEO)", "视频 (WATCH_VIDEO)")
+    t(
+        lang,
+        "Videos (WATCH_VIDEO)",
+        "Видео (WATCH_VIDEO)",
+        "Відео (WATCH_VIDEO)",
+        "Videos (WATCH_VIDEO)",
+        "Vídeos (WATCH_VIDEO)",
+        "Vidéos (WATCH_VIDEO)",
+        "视频 (WATCH_VIDEO)",
+    )
 }
 
 pub fn settings_type_activity(lang: Lang) -> &'static str {
-    t(lang, "Activities (PLAY_ACTIVITY)", "Активности (PLAY_ACTIVITY)", "Активності (PLAY_ACTIVITY)", "Aktivitäten (PLAY_ACTIVITY)", "Actividades (PLAY_ACTIVITY)", "Activités (PLAY_ACTIVITY)", "活动 (PLAY_ACTIVITY)")
+    t(
+        lang,
+        "Activities (PLAY_ACTIVITY)",
+        "Активности (PLAY_ACTIVITY)",
+        "Активності (PLAY_ACTIVITY)",
+        "Aktivitäten (PLAY_ACTIVITY)",
+        "Actividades (PLAY_ACTIVITY)",
+        "Activités (PLAY_ACTIVITY)",
+        "活动 (PLAY_ACTIVITY)",
+    )
 }
 
 pub fn settings_only_orbs(lang: Lang) -> &'static str {
-    t(lang, "Only quests with Orbs reward", "Только квесты с наградой Orbs", "Тільки квести з нагородою Orbs", "Nur Quests mit Orbs-Belohnung", "Solo misiones con recompensa Orbs", "Uniquement les quêtes avec Orbs", "仅执行奖励 Orbs 的任务")
+    t(
+        lang,
+        "Only quests with Orbs reward",
+        "Только квесты с наградой Orbs",
+        "Тільки квести з нагородою Orbs",
+        "Nur Quests mit Orbs-Belohnung",
+        "Solo misiones con recompensa Orbs",
+        "Uniquement les quêtes avec Orbs",
+        "仅执行奖励 Orbs 的任务",
+    )
 }
 
 pub fn settings_save_tokens_title(lang: Lang) -> &'static str {
-    t(lang, "Save tokens encrypted on disk", "Сохранять токены на диск (AES-256)", "Зберігати токени на диск (AES-256)", "Token verschlüsselt speichern", "Guardar tokens cifrados en disco", "Enregistrer les jetons chiffrés", "加密保存令牌到磁盘")
+    t(
+        lang,
+        "Save tokens encrypted on disk",
+        "Сохранять токены на диск (AES-256)",
+        "Зберігати токени на диск (AES-256)",
+        "Token verschlüsselt speichern",
+        "Guardar tokens cifrados en disco",
+        "Enregistrer les jetons chiffrés",
+        "加密保存令牌到磁盘",
+    )
 }
 
 pub fn settings_save_tokens_sub(lang: Lang) -> &'static str {
-    t(lang, "Recommended if you use 2 or more accounts", "Рекомендуется, если у вас 2 аккаунта и больше", "Рекомендується, якщо у вас 2 акаунти і більше", "Empfohlen bei 2 oder mehr Konten", "Recomendado si tienes 2 o más cuentas", "Recommandé si vous avez 2 comptes ou plus", "如果您有 2 个或更多账号，建议开启")
+    t(
+        lang,
+        "Recommended if you use 2 or more accounts",
+        "Рекомендуется, если у вас 2 аккаунта и больше",
+        "Рекомендується, якщо у вас 2 акаунти і більше",
+        "Empfohlen bei 2 oder mehr Konten",
+        "Recomendado si tienes 2 o más cuentas",
+        "Recommandé si vous avez 2 comptes ou plus",
+        "如果您有 2 个或更多账号，建议开启",
+    )
 }
 
 pub fn accounts_switcher_banner(lang: Lang) -> &'static str {
@@ -1091,61 +1812,196 @@ pub fn accounts_switcher_banner(lang: Lang) -> &'static str {
 }
 
 pub fn settings_autopoll_title(lang: Lang) -> &'static str {
-    t(lang, "Auto-poll new quests", "Автопроверка новых квестов", "Автоперевірка нових квестів", "Neue Quests automatisch prüfen", "Buscar nuevas misiones", "Vérifier les nouvelles quêtes", "自动检查新任务")
+    t(
+        lang,
+        "Auto-poll new quests",
+        "Автопроверка новых квестов",
+        "Автоперевірка нових квестів",
+        "Neue Quests automatisch prüfen",
+        "Buscar nuevas misiones",
+        "Vérifier les nouvelles quêtes",
+        "自动检查新任务",
+    )
 }
 
 pub fn settings_autopoll_off(lang: Lang) -> &'static str {
-    t(lang, "Off", "Выкл", "Вимк", "Aus", "Desactivado", "Désactivé", "关闭")
+    t(
+        lang,
+        "Off",
+        "Выкл",
+        "Вимк",
+        "Aus",
+        "Desactivado",
+        "Désactivé",
+        "关闭",
+    )
 }
 
 pub fn settings_hb_min(lang: Lang) -> &'static str {
-    t(lang, "Heartbeat min (sec)", "Heartbeat мин (сек)", "Heartbeat мін (сек)", "Heartbeat Min (Sek)", "Heartbeat mín (seg)", "Heartbeat min (s)", "心跳最小间隔（秒）")
+    t(
+        lang,
+        "Heartbeat min (sec)",
+        "Heartbeat мин (сек)",
+        "Heartbeat мін (сек)",
+        "Heartbeat Min (Sek)",
+        "Heartbeat mín (seg)",
+        "Heartbeat min (s)",
+        "心跳最小间隔（秒）",
+    )
 }
 
 pub fn settings_hb_max(lang: Lang) -> &'static str {
-    t(lang, "Heartbeat max (sec)", "Heartbeat макс (сек)", "Heartbeat макс (сек)", "Heartbeat Max (Sek)", "Heartbeat máx (seg)", "Heartbeat max (s)", "心跳最大间隔（秒）")
+    t(
+        lang,
+        "Heartbeat max (sec)",
+        "Heartbeat макс (сек)",
+        "Heartbeat макс (сек)",
+        "Heartbeat Max (Sek)",
+        "Heartbeat máx (seg)",
+        "Heartbeat max (s)",
+        "心跳最大间隔（秒）",
+    )
 }
 
 pub fn settings_gap_min(lang: Lang) -> &'static str {
-    t(lang, "Delay between quests min (sec)", "Пауза между квестами мин (сек)", "Пауза між квестами мін (сек)", "Pause zwischen Quests Min (Sek)", "Pausa entre misiones mín (seg)", "Pause entre quêtes min (s)", "任务间最小延迟（秒）")
+    t(
+        lang,
+        "Delay between quests min (sec)",
+        "Пауза между квестами мин (сек)",
+        "Пауза між квестами мін (сек)",
+        "Pause zwischen Quests Min (Sek)",
+        "Pausa entre misiones mín (seg)",
+        "Pause entre quêtes min (s)",
+        "任务间最小延迟（秒）",
+    )
 }
 
 pub fn settings_gap_max(lang: Lang) -> &'static str {
-    t(lang, "Delay between quests max (sec)", "Пауза между квестами макс (сек)", "Пауза між квестами макс (сек)", "Pause zwischen Quests Max (Sek)", "Pausa entre misiones máx (seg)", "Pause entre quêtes max (s)", "任务间最大延迟（秒）")
+    t(
+        lang,
+        "Delay between quests max (sec)",
+        "Пауза между квестами макс (сек)",
+        "Пауза між квестами макс (сек)",
+        "Pause zwischen Quests Max (Sek)",
+        "Pausa entre misiones máx (seg)",
+        "Pause entre quêtes max (s)",
+        "任务间最大延迟（秒）",
+    )
 }
 
 pub fn settings_warmup_max(lang: Lang) -> &'static str {
-    t(lang, "Warm-up delay max (sec)", "Задержка перед стартом макс (сек)", "Затримка перед стартом макс (сек)", "Aufwärmzeit Max (Sek)", "Retraso inicial máx (seg)", "Délai initial max (s)", "启动前最大预热延迟（秒）")
+    t(
+        lang,
+        "Warm-up delay max (sec)",
+        "Задержка перед стартом макс (сек)",
+        "Затримка перед стартом макс (сек)",
+        "Aufwärmzeit Max (Sek)",
+        "Retraso inicial máx (seg)",
+        "Délai initial max (s)",
+        "启动前最大预热延迟（秒）",
+    )
 }
 
 pub fn settings_daily_limit(lang: Lang) -> &'static str {
-    t(lang, "Max quests per day (0 = unlimited)", "Макс. квестов в день (0 = без лимита)", "Макс. квестів на день (0 = без ліміту)", "Max. Quests pro Tag (0 = unbegrenzt)", "Máx. misiones por día (0 = sin límite)", "Quêtes max par jour (0 = illimité)", "每日最大任务数（0 = 无限制）")
+    t(
+        lang,
+        "Max quests per day (0 = unlimited)",
+        "Макс. квестов в день (0 = без лимита)",
+        "Макс. квестів на день (0 = без ліміту)",
+        "Max. Quests pro Tag (0 = unbegrenzt)",
+        "Máx. misiones por día (0 = sin límite)",
+        "Quêtes max par jour (0 = illimité)",
+        "每日最大任务数（0 = 无限制）",
+    )
 }
 
 pub fn settings_daily_jitter(lang: Lang) -> &'static str {
-    t(lang, "Daily limit jitter (± quests)", "Разброс лимита в день (± квестов)", "Розкид ліміту на день (± квестів)", "Tageslimit-Streuung (± Quests)", "Variación del límite diario (± misiones)", "Variation limite quotidienne (± quêtes)", "每日上限随机浮动（± 任务数）")
+    t(
+        lang,
+        "Daily limit jitter (± quests)",
+        "Разброс лимита в день (± квестов)",
+        "Розкид ліміту на день (± квестів)",
+        "Tageslimit-Streuung (± Quests)",
+        "Variación del límite diario (± misiones)",
+        "Variation limite quotidienne (± quêtes)",
+        "每日上限随机浮动（± 任务数）",
+    )
 }
 
 pub fn settings_active_hours_title(lang: Lang) -> &'static str {
-    t(lang, "Active hours window", "Окно активных часов", "Вікно активних годин", "Aktive Stunden", "Horario activo", "Plage horaire active", "活跃时间窗口")
+    t(
+        lang,
+        "Active hours window",
+        "Окно активных часов",
+        "Вікно активних годин",
+        "Aktive Stunden",
+        "Horario activo",
+        "Plage horaire active",
+        "活跃时间窗口",
+    )
 }
 
 pub fn settings_active_hours_sub(lang: Lang) -> &'static str {
-    t(lang, "Only run autonomous quests during selected local hours", "Запускать авто-прохождение только в указанные часы", "Запускати авто-проходження лише у вказані години", "Autonome Quests nur während der gewählten Ortszeit starten", "Ejecutar misiones automáticas solo en el horario local elegido", "Exécuter les quêtes auto uniquement pendant les heures locales", "仅在选定的本地时间段内自动执行任务")
+    t(
+        lang,
+        "Only run autonomous quests during selected local hours",
+        "Запускать авто-прохождение только в указанные часы",
+        "Запускати авто-проходження лише у вказані години",
+        "Autonome Quests nur während der gewählten Ortszeit starten",
+        "Ejecutar misiones automáticas solo en el horario local elegido",
+        "Exécuter les quêtes auto uniquement pendant les heures locales",
+        "仅在选定的本地时间段内自动执行任务",
+    )
 }
 
 pub fn settings_active_start(lang: Lang) -> &'static str {
-    t(lang, "Active window start hour (0–23)", "Начало активного окна (0–23 ч)", "Початок активного вікна (0–23 год)", "Beginn aktives Fenster (0–23 Uhr)", "Hora de inicio (0–23)", "Heure de début (0–23)", "活跃窗口开始时间（0–23时）")
+    t(
+        lang,
+        "Active window start hour (0–23)",
+        "Начало активного окна (0–23 ч)",
+        "Початок активного вікна (0–23 год)",
+        "Beginn aktives Fenster (0–23 Uhr)",
+        "Hora de inicio (0–23)",
+        "Heure de début (0–23)",
+        "活跃窗口开始时间（0–23时）",
+    )
 }
 
 pub fn settings_active_end(lang: Lang) -> &'static str {
-    t(lang, "Active window end hour (0–23)", "Конец активного окна (0–23 ч)", "Кінець активного вікна (0–23 год)", "Ende aktives Fenster (0–23 Uhr)", "Hora de fin (0–23)", "Heure de fin (0–23)", "活跃窗口结束时间（0–23时）")
+    t(
+        lang,
+        "Active window end hour (0–23)",
+        "Конец активного окна (0–23 ч)",
+        "Кінець активного вікна (0–23 год)",
+        "Ende aktives Fenster (0–23 Uhr)",
+        "Hora de fin (0–23)",
+        "Heure de fin (0–23)",
+        "活跃窗口结束时间（0–23时）",
+    )
 }
 
 pub fn settings_active_jitter(lang: Lang) -> &'static str {
-    t(lang, "Window boundary jitter (± min)", "Сдвиг границ окна (± мин)", "Зсув меж вікна (± хв)", "Fenster-Streuung (± Min)", "Variación del horario (± min)", "Variation de plage (± min)", "时间窗口边界浮动（± 分钟）")
+    t(
+        lang,
+        "Window boundary jitter (± min)",
+        "Сдвиг границ окна (± мин)",
+        "Зсув меж вікна (± хв)",
+        "Fenster-Streuung (± Min)",
+        "Variación del horario (± min)",
+        "Variation de plage (± min)",
+        "时间窗口边界浮动（± 分钟）",
+    )
 }
 
 pub fn settings_session_break_after(lang: Lang) -> &'static str {
-    t(lang, "Long break after N quests (0 = off)", "Длинный перерыв после N квестов (0 = выкл)", "Довга перерва після N квестів (0 = вимк)", "Lange Pause nach N Quests (0 = aus)", "Pausa larga tras N misiones (0 = no)", "Pause longue après N quêtes (0 = non)", "连续 N 个任务后长休息（0 = 关闭）")
+    t(
+        lang,
+        "Long break after N quests (0 = off)",
+        "Длинный перерыв после N квестов (0 = выкл)",
+        "Довга перерва після N квестів (0 = вимк)",
+        "Lange Pause nach N Quests (0 = aus)",
+        "Pausa larga tras N misiones (0 = no)",
+        "Pause longue après N quêtes (0 = non)",
+        "连续 N 个任务后长休息（0 = 关闭）",
+    )
 }
